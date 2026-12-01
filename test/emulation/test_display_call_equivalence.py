@@ -155,7 +155,9 @@ def main():
             params = dict(BASE)
             params.update(extra)
             trace_cases.append((3, item, 0, 0xFA, params, 0))
-    for item in range(9):
+    # item 8（第 9 项）已授权改为语言选择，原手动平衡入口本就在 UP 钳位下不可达；
+    # 语言页由 test_bilingual_ui.py 单独做执行级验证。
+    for item in range(8):
         for extra in ({}, {0x10001710: 1}, {0x10001710: 3}, {0x10001634: 2}):
             params = dict(BASE)
             params.update(extra)

@@ -1,5 +1,7 @@
 # 文档索引
 
+> **2026-12-01 双语菜单固件**：[设计、中英对照与验证](docs/analysis/BILINGUAL_MENU_2026-12-01.md)。基本参数第 9 项新增语言选择，English 模式按 162 条地址映射替换显示串；语言存 EEPROM 0xff。构建 text 63948/data 0/bss 2192、BIN 64508 B、SHA `BE41E34B…B55C50`；完整原 BIN A/B 与双语专项通过，未烧写/实机。维护说明见 [双语界面维护](docs/analysis/BILINGUAL_UI_MAINTENANCE.md)。
+
 > **2026-11-18 CI目录适配**：[首轮远端失败、修正与任意目录名A/B验证](docs/analysis/CI_CHECKOUT_PORTABILITY_2026-11-18.md)。本地完整门禁结果保留；修正两处目录名假设，等待对应提交远端复跑。
 
 > **2026-11-18 软件压力与CI门禁**：[范围、模型与结果](docs/analysis/SOFTWARE_STRESS_AND_CI_2026-11-18.md)。71例共享状态交错、35例EEPROM提交切点、6条长序列10980事件均通过；回归83/83，完整门禁7/7，实际加载镜像核对与负向控制通过。业务源码/BIN未变，未烧写；CI分支测试与main发布已分离，远端结果以对应Actions为准。
@@ -49,6 +51,8 @@
 | 软件设计及开发文档 | `docs/project/PC6M10_软件设计及开发文档_V1.1.docx`（产品背景、软件架构、模块设计、接口、开发、测试与烧写） |
 | 软件设计文档生成脚本 | `tools/docs/generate_pc6m_software_design_doc.py`（可重建 Word，支持 `--output` 指定输出路径并执行结构、禁用表述和标题字体检查） |
 | AI 逆向与重建总指南 | `docs/analysis/REVERSE_ENGINEERING_AI_GUIDE.md`（项目结构、证据链、A/B 差分方法、构建烧写、历史陷阱） |
+| 双语菜单设计与验证（2026-12-01） | `docs/analysis/BILINGUAL_MENU_2026-12-01.md` |
+| 双语界面维护说明 | `docs/analysis/BILINGUAL_UI_MAINTENANCE.md` |
 | 构建与烧写操作 | `操作文档.md`（构建命令 + ISP 烧写 + SWD 烧写） |
 | 项目状态 | `docs/project/PROJECT_STATUS.md` |
 | 可读性重构记录（2026-09-04） | `docs/project/READABILITY_REFACTOR_2026-09-04.md` |

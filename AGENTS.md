@@ -1,5 +1,7 @@
 # AGENTS.md — LPC1765FBD100 固件逆向工程
 
+- **2026-12-01 双语菜单固件（PC6M-10）**：从 `firmware-menu-display-2026-11-13` 建立 `firmware-bilingual-menu-2026-12-01`。基本参数菜单第 9 项改为“9.语言选择/9.LANGUAGE”（占用原 BIN UP 钳位不可达的手动平衡入口）；中文默认行为保持不变，English 模式在 `strpool_map` 按原显示地址替换 158 个唯一 `DISPLAY_*` 串 + 4 个语言页串，共 162 条，补充 `/GJKLQY` 与“语言择文”字形。语言存 EEPROM `0xff`，恢复出厂先回中文。构建 `text 63948/data 0/bss 2192`，BIN 64508 B，SHA-256 `BE41E34B09AC5D6D342E8E73F06C9B45B78A425F7B77710EDC6F30730AB55C50`；完整原 BIN A/B 全部 PASS，新双语测试覆盖 162 条映射及 UP/DOWN/SET/BACK、EEPROM 0xff 路径。本批未烧写/实机，英文点阵实屏观感与全硬件等价性未验证。报告 `docs/analysis/BILINGUAL_MENU_2026-12-01.md`，维护说明 `docs/analysis/BILINGUAL_UI_MAINTENANCE.md`。
+
 - **2026-11-18 CI检出目录适配**：首个十二相远端回归暴露历史测试按本地根目录名选择项目的问题；两仓完成门禁与端子事件测试已按金标准文件识别，不改比较或原机地址。任意目录名探针下实际A/B通过（六相3模块/十二相2模块，扫描1176+去抖88）；业务源码/BIN未变、未烧写，前批证据保留。说明`docs/analysis/CI_CHECKOUT_PORTABILITY_2026-11-18.md`；远端复跑以修正后提交Actions为准。
 
 - **2026-11-18 软件压力验证与CI门禁**：新增共享状态71例、EEPROM逐字节提交前后断电35例及3seed×2通道持续状态长序列（10980事件/10132tick，真实PID/菜单保存/通信ISR/故障/重启），均与本项目原BIN一致。完整回归83/83、7项加载镜像核对门禁通过；空ISR、错误镜像、输出空跑同签名自动缩减及发布条件反测有效。修正新汇总器Windows路径键错误，首轮失败证据保留。本批未修改业务源码/BIN、未烧写；CI已配置当前分支/PR，发布只允许本仓main推送且门禁通过。远端执行以对应GitHub Actions为准。报告`docs/analysis/SOFTWARE_STRESS_AND_CI_2026-11-18.md`，证据`evidence/reverse/reports/software_stress_ci_2026-11-18/`。有限交错与字节提交模型不等于全状态或真实硬件等价。
