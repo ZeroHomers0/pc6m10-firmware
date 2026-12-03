@@ -400,6 +400,9 @@
 #define output_state_aux_a_ptr      ((volatile uint32_t *)0x10002020u)
 #define output_state_aux_b_ptr      ((volatile uint32_t *)0x10002018u)
 #define output_state_aux_c_ptr      ((volatile uint32_t *)0x1000201Cu)
+/* 0x1000202C：恒压源模式（control_mode==2）专用暂存，原 BIN 0xF5B6/0xF5BE 使用，
+ * 与 aux_b(0x10002018) 不是同一单元（aux_b 另有软起计数用途）。 */
+#define output_state_aux_e_ptr      ((volatile uint32_t *)0x1000202Cu)
 #define output_reference_average_ptr ((volatile uint32_t *)0x100015D0u)
 #define output_ramp_table_ptr       ((volatile uint32_t *)0x100017F8u)
 #define output_debounce_counter_ptr ((volatile uint8_t *)0x10001FFAu)
@@ -434,6 +437,13 @@
 #define modbus_frame_state_ptr       ((volatile uint8_t *)0x10001790u)
 #define modbus_frame_length_ptr      ((volatile uint8_t *)0x10001792u)
 #define modbus_write_value_cache_ptr ((volatile uint32_t *)0x100017F0u)
+#define modbus_input_crc_cache_ptr   ((volatile uint32_t *)0x100017F4u)
+#define modbus_input_crc_copy        ((volatile uint8_t *)0x10002754u)
+#define modbus_request_count_ptr     ((volatile uint32_t *)0x10001798u)
+#define modbus_data_length_ptr       ((volatile uint32_t *)0x1000179Cu)
+#define modbus_transfer_count_ptr    ((volatile uint32_t *)0x100017A0u)
+#define modbus_start_register_ptr    ((volatile uint32_t *)0x100017B0u)
+#define modbus_data_offset_ptr       ((volatile uint32_t *)0x100017B4u)
 #define modbus_register_value_ptr    ((volatile uint32_t *)0x100017A4u)
 #define modbus_rx_frame_buffer       ((uint8_t *)0x100022A4u)
 #define modbus_tx_frame_buffer       ((uint8_t *)0x1000236Cu)

@@ -24,7 +24,7 @@
  *   值缓存 store → 范围校验 → 参数槽 store（word 或 uint8_t）→ param_sync →
  *   8 字节响应 [地址,0x06,0x10,register_address,val_hi,val_lo,CRC16]。
  *   特殊分支：0x1001 控制方式(uint8_t 0x10001634,值<3)、0x1017 控制方式+增益组复制、
- *   0x1018/0x1019 第4组增益(控制方式==4 即时同步)、0x1021-0x1024 仅允许写 0、
+ *   0x1018/0x1019 第4组增益(重装当前组两个活动增益)、0x1021-0x1024 仅允许写 0、
  *   0x1025/0x1026 无 param_sync 特殊命令、0x102F 从站地址、0x103D 远程使能。
  * ========================================================================== */
 #include "inc/types.h"
@@ -38,7 +38,7 @@
  * 流程（对照 evidence/reverse/disassembly/08_modbus_dispatch_asm.txt）：
  *   1) 帧态门控：状态==1 → 只清计数返回；==5 → 继续；否则返回
  *   2) 从站地址匹配：帧[0]==本站地址？不匹配 → modbus_error_indicator_clear_register P4.29 + 清状态 + IER + 返回
- *   3) 功能码分发：非 0x03/0x06/0x10 → 异常响应 [地址,func|0x80,0x01]
+ *   3) 功能码分发：非 0x03/0x06/0x10 → 异常响应 [地址,func+0x80,0x01]（原厂 adds，>=0x80 回绕）
  *   4) CRC 校验：crc16(帧, len-2) vs 帧末两字节；不匹配 → 异常 [..,0x04]
  *   5) 0x06 写单：值=帧[4..5] → 值缓存 → 53 分支
  *   6) 0x10 写多：modbus_write_multi 循环 → 响应 [地址,0x10,0x10,起始reg,数量,CRC16]
@@ -46,6 +46,19 @@
  *   8) 兜底帧尾：modbus_error_indicator_clear_register P4.29 + 清状态 + UART3 IER
  *   入口参数 arg：保留未用（主循环调用传 0；帧数据全部读自全局 SRAM，见 #define 数据指针）。
  * ========================================================================== */
+/* 按原 BIN 重装当前 PID 组的两个活动增益。 */
+static void reload_active_pid_gains(void)
+{
+      if (*parameter_pid_profile_ptr == 1) { *parameter_active_gain_a_ptr = *parameter_profile1_gain_a_ptr;
+                    *parameter_active_gain_b_ptr = *parameter_profile1_gain_b_ptr; }
+      if (*parameter_pid_profile_ptr == 2) { *parameter_active_gain_a_ptr = *parameter_profile2_gain_a_ptr;
+                    *parameter_active_gain_b_ptr = *parameter_profile2_gain_b_ptr; }
+      if (*parameter_pid_profile_ptr == 3) { *parameter_active_gain_a_ptr = *parameter_profile3_gain_a_ptr;
+                    *parameter_active_gain_b_ptr = *parameter_profile3_gain_b_ptr; }
+      if (*parameter_pid_profile_ptr == 4) { *parameter_active_gain_a_ptr = *parameter_profile4_gain_a_ptr;
+                    *parameter_active_gain_b_ptr = *parameter_profile4_gain_b_ptr; }
+}
+
 void modbus_dispatch(int arg)
 {
   volatile uint8_t *const frame_state = modbus_frame_state_ptr;
@@ -79,9 +92,11 @@ void modbus_dispatch(int arg)
     return;
   }
 
-  /* 3) 功能码分发（非法功能码） */
+  /* 3) 功能码分发（非法功能码）
+   *    原 BIN 0xB6BC 为 `adds r0,#0x80`（加法，非 ORR）：func>=0x80 时结果按 8 位截断回绕
+   *    （0x83→0x03、0xFF→0x7F）。0xB752 的 CRC 异常帧同样是加法。 */
   if (rx_frame[1] != 0x03 && rx_frame[1] != 0x06 && rx_frame[1] != 0x10) {
-    tx_frame[0] = *slave_address; tx_frame[1] = rx_frame[1] | 0x80; tx_frame[2] = 0x01;
+    tx_frame[0] = *slave_address; tx_frame[1] = (uint8_t)(rx_frame[1] + 0x80); tx_frame[2] = 0x01;
     frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
     uart3_tx_byte(5);
     return;
@@ -90,15 +105,29 @@ void modbus_dispatch(int arg)
   /* 4) CRC 校验（帧末两字节 vs 计算值） */
   write_value = (uint32_t)*frame_length;
   frame_crc = crc16((uint8_t *)rx_frame, write_value - 2);
-  if ((uint8_t)(frame_crc & 0xff) != rx_frame[write_value - 2] || (uint8_t)(frame_crc >> 8) != rx_frame[write_value - 1]) {
-    tx_frame[0] = *slave_address; tx_frame[1] = rx_frame[1] | 0x80; tx_frame[2] = 0x04;
+  /* 原 BIN 0xB6F8/0xB70A/0xB716：保留入帧CRC工作槽及按帧长索引的副本。
+   * 原机先比较高字节，再比较低字节；应答CRC不覆盖这个入帧缓存。 */
+  *modbus_input_crc_cache_ptr = frame_crc;
+  modbus_input_crc_copy[write_value - 1] = (uint8_t)(frame_crc >> 8);
+  modbus_input_crc_copy[write_value - 2] = (uint8_t)frame_crc;
+  if (modbus_input_crc_copy[write_value - 1] != rx_frame[write_value - 1] ||
+      modbus_input_crc_copy[write_value - 2] != rx_frame[write_value - 2]) {
+    tx_frame[0] = *slave_address; tx_frame[1] = (uint8_t)(rx_frame[1] + 0x80); tx_frame[2] = 0x04;
     frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
     uart3_tx_byte(5);
     return;
   }
 
   /* ================= 5) 0x06 写单寄存器（53 分支） ================= */
-  if (rx_frame[1] == 0x06 && rx_frame[2] == 0x10) {
+  if (rx_frame[1] == 0x06) {
+    /* 原 BIN 的 53 个分支各自重查 frame[2]==0x10，任一不符即落 0xE16A → [地址,0x86,0x02] */
+    if (rx_frame[2] != 0x10) { goto invalid_register_address; }
+    /* 原机仅在命中对应单写块后写0x100017F0；不存在的寄存器不改缓存。 */
+    if (!((rx_frame[3] >= 0x01 && rx_frame[3] <= 0x1d) ||
+          (rx_frame[3] >= 0x21 && rx_frame[3] <= 0x28) ||
+          (rx_frame[3] >= 0x2f && rx_frame[3] <= 0x3e))) {
+      goto invalid_register_address;
+    }
     write_value = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];   /* 原 BIN 0xB798: rx_frame[4]<<8|rx_frame[5] 大端 */
     *write_value_cache = write_value;
     switch (rx_frame[3]) {
@@ -215,30 +244,19 @@ void modbus_dispatch(int arg)
     case 0x17:                    /* 0x1017 控制方式（1..4）+ 对应增益组复制到活动槽 */
       if (write_value >= 5 || write_value == 0) { goto invalid_register_value; }
       *parameter_pid_profile_ptr = (uint8_t)write_value;
-      if (write_value == 1) { *parameter_active_gain_a_ptr = *parameter_profile1_gain_a_ptr;
-                    *parameter_active_gain_b_ptr = *parameter_profile1_gain_b_ptr; }
-      if (write_value == 2) { *parameter_active_gain_a_ptr = *parameter_profile2_gain_a_ptr;
-                    *parameter_active_gain_b_ptr = *parameter_profile2_gain_b_ptr; }
-      if (write_value == 3) { *parameter_active_gain_a_ptr = *parameter_profile3_gain_a_ptr;
-                    *parameter_active_gain_b_ptr = *parameter_profile3_gain_b_ptr; }
-      if (write_value == 4) { *parameter_active_gain_a_ptr = *parameter_profile4_gain_a_ptr;
-                    *parameter_active_gain_b_ptr = *parameter_profile4_gain_b_ptr; }
+      reload_active_pid_gains();
       param_sync_live_to_eeprom();
       break;
-    case 0x18:                    /* 0x1018 第4组增益1（1..128）；控制方式==4 即时同步 */
+    case 0x18:                    /* 0x1018 第4组增益1（1..128）；重装当前组两个活动增益 */
       if (write_value >= 129 || write_value == 0) { goto invalid_register_value; }
       *parameter_profile4_gain_a_ptr = (uint8_t)write_value;
-      if (*parameter_pid_profile_ptr == 4) {
-        *parameter_active_gain_a_ptr = *parameter_profile4_gain_a_ptr;
-      }
+      reload_active_pid_gains();
       param_sync_live_to_eeprom();
       break;
-    case 0x19:                    /* 0x1019 第4组增益2（1..128）；控制方式==4 即时同步 */
+    case 0x19:                    /* 0x1019 第4组增益2（1..128）；重装当前组两个活动增益 */
       if (write_value >= 129 || write_value == 0) { goto invalid_register_value; }
       *parameter_profile4_gain_b_ptr = (uint8_t)write_value;
-      if (*parameter_pid_profile_ptr == 4) {
-        *parameter_active_gain_b_ptr = *parameter_profile4_gain_b_ptr;
-      }
+      reload_active_pid_gains();
       param_sync_live_to_eeprom();
       break;
     case 0x1A:                    /* 0x101A uint8_t 2..199 → 0x10001694（cmp 0xc8;bcs 上限 0xC8） */
@@ -246,18 +264,18 @@ void modbus_dispatch(int arg)
       *parameter_phase_calib_ptr = (uint8_t)write_value;
       param_sync_live_to_eeprom();
       break;
-    case 0x1B:                    /* 0x101B word 值<4501 → 0x10001698 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+    case 0x1B:                    /* 0x101B word 3500..4500 → 0x10001698 */
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_current_calibration_a_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
-    case 0x1C:                    /* 0x101C word 值<4501 → 0x100016A0 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+    case 0x1C:                    /* 0x101C word 3500..4500 → 0x100016A0 */
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_current_calibration_b_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
-    case 0x1D:                    /* 0x101D word 值<4501 → 0x100016A8 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+    case 0x1D:                    /* 0x101D word 3500..4500 → 0x100016A8 */
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_current_calibration_c_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
@@ -287,15 +305,14 @@ void modbus_dispatch(int arg)
       break;
     case 0x26:                    /* 0x1026 特殊：仅允许写 0 → i2c_write_reg(0,5/6)（无 param_sync） */
       if (write_value != 0) { goto invalid_register_value; }
-      i2c_write_reg(0, 5);
-      i2c_write_reg(0, 6);
-      break;
+      break; /* 原 BIN：先发送应答，再清 EEPROM，最后等待看门狗。 */
     case 0x27:                    /* 0x1027 uint8_t 值<2 → 0x10001785 */
       if (write_value >= 2) { goto invalid_register_value; }
       *run_stop_state_ptr = (uint8_t)write_value;
       param_sync_live_to_eeprom();
       break;
-    case 0x28:                    /* 0x1028 word 无范围 → 0x10001788 */
+    case 0x28:                    /* 0x1028 word 0..1000 → 0x10001788 */
+      if (write_value > 1000) { goto invalid_register_value; }
       *frequency_reference_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
@@ -319,28 +336,28 @@ void modbus_dispatch(int arg)
       *communication_detection_ptr = (uint8_t)write_value;
       param_sync_live_to_eeprom();
       break;
-    case 0x33:                    /* 0x1033 word 值<4501 → 0x10001698（同 0x101B 槽） */
-      if (write_value >= 4501) { goto invalid_register_value; }
+    case 0x33:                    /* 0x1033 word 3500..4500 → 0x10001698（同 0x101B 槽） */
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_current_calibration_a_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
     case 0x34:                    /* 0x1034 → 0x100016A0 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_current_calibration_b_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
     case 0x35:                    /* 0x1035 → 0x100016A8 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_current_calibration_c_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
     case 0x36:                    /* 0x1036 → 0x100016B0 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_field_calibration_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
     case 0x37:                    /* 0x1037 → 0x100016B8 */
-      if (write_value >= 4501) { goto invalid_register_value; }
+      if (write_value >= 4501 || write_value <= 3499) { goto invalid_register_value; }
       *parameter_voltage_calibration_ptr = write_value;
       param_sync_live_to_eeprom();
       break;
@@ -389,6 +406,13 @@ void modbus_dispatch(int arg)
     tx_frame[4] = (uint8_t)(write_value >> 8); tx_frame[5] = (uint8_t)(write_value & 0xff);
     frame_crc = crc16((uint8_t *)tx_frame, 6); tx_frame[6] = frame_crc & 0xff; tx_frame[7] = frame_crc >> 8;
     uart3_tx_byte(8);
+    if (rx_frame[3] == 0x26) {
+      i2c_write_reg(0, 5);
+      i2c_write_reg(0, 6);
+    }
+    if (rx_frame[3] == 0x25 || rx_frame[3] == 0x26) {
+      for (;;) { } /* 原 BIN 0xD2B8/0xD388：停止喂狗，等待复位。 */
+    }
     return;
 
   invalid_register_address:                    /* 非法寄存器地址 → 异常响应 [地址,0x86,0x02] */
@@ -405,25 +429,42 @@ void modbus_dispatch(int arg)
   }
 
   /* ================= 6) 0x10 写多寄存器 ================= */
-  if (rx_frame[1] == 0x10 && rx_frame[2] == 0x10) {
+  if (rx_frame[1] == 0x10) {
+    if (rx_frame[2] != 0x10) {                     /* 原 BIN 0xE33A：非法地址 → [地址,0x90,0x02] */
+      tx_frame[0] = *slave_address; tx_frame[1] = 0x90; tx_frame[2] = 0x02;
+      frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
+      uart3_tx_byte(5);
+      return;
+    }
     register_address = (uint32_t)rx_frame[3];
-    register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];   /* 原 BIN 0xE202: rx_frame[4]<<8|rx_frame[5] 大端 */
+    *modbus_start_register_ptr = register_address;    /* 原0xE1B4 */
+    *modbus_register_index_ptr = register_address - 1;
     if (register_address == 0 || register_address > 0x3E) {
       tx_frame[0] = *slave_address; tx_frame[1] = 0x90; tx_frame[2] = 0x02;      /* 非法地址 */
       frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
       uart3_tx_byte(5);
       return;
     }
-    if (register_count == 0 || register_count > 0x3E || rx_frame[6] != (register_count << 1)) {
+    register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
+    *modbus_transfer_count_ptr = register_count;      /* 原0xE20E，地址有效后才写数量 */
+    if (register_count != 0 && register_count <= 0x3E) {
+      *modbus_data_length_ptr = rx_frame[6];         /* 原0xE258，数量有效后才写字节数 */
+    }
+    if (register_count == 0 || register_count > 0x3E ||
+        *modbus_data_length_ptr != (register_count << 1)) {
       tx_frame[0] = *slave_address; tx_frame[1] = 0x90; tx_frame[2] = 0x03;      /* 非法数量/字节数 */
       frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
       uart3_tx_byte(5);
       return;
     }
-    for (index = 0; index < register_count; index++) {
+    *modbus_data_offset_ptr = 0;
+    while (*modbus_data_offset_ptr < *modbus_transfer_count_ptr) {
+      index = *modbus_data_offset_ptr;
       write_value = ((uint32_t)rx_frame[7 + index * 2] << 8) | (uint32_t)rx_frame[8 + index * 2];  /* 原 BIN 0xE2C2 大端 */
       *modbus_register_value_ptr = write_value;
-      modbus_write_multi((uint32_t *)modbus_register_value_ptr, register_address - 1 + index);  /* 内部表 0 基（reg1→case0） */
+      modbus_write_multi((uint32_t *)modbus_register_value_ptr, *modbus_register_index_ptr);
+      *modbus_data_offset_ptr = *modbus_data_offset_ptr + 1;
+      *modbus_register_index_ptr = *modbus_register_index_ptr + 1;
     }
     /* 响应：[地址,0x10,0x10,起始reg,数量_hi,数量_lo,CRC16] */
     tx_frame[0] = *slave_address; tx_frame[1] = 0x10; tx_frame[2] = 0x10; tx_frame[3] = (uint8_t)register_address;
@@ -434,29 +475,49 @@ void modbus_dispatch(int arg)
   }
 
   /* ================= 7) 0x03 读保持寄存器 ================= */
-  if (rx_frame[1] == 0x03 && rx_frame[2] == 0x10) {
+  if (rx_frame[1] == 0x03) {
+    if (rx_frame[2] != 0x10) {                     /* 原 BIN 0xE51A：非法地址 → [地址,0x83,0x02] */
+      tx_frame[0] = *slave_address; tx_frame[1] = 0x83; tx_frame[2] = 0x02;
+      frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
+      uart3_tx_byte(5);
+      return;
+    }
     register_address = (uint32_t)rx_frame[3];
-    register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];   /* 原 BIN 0xE408: rx_frame[4]<<8|rx_frame[5] 大端 */
+    *modbus_start_register_ptr = register_address;    /* 原0xE3BA/0xE3C4 */
+    *modbus_register_index_ptr = register_address - 1;
     if (register_address == 0 || register_address > 0x3F) {
       tx_frame[0] = *slave_address; tx_frame[1] = 0x83; tx_frame[2] = 0x02;
       frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
       uart3_tx_byte(5);
       return;
     }
-    if (register_count == 0 || (register_address - 1 + register_count) > 0x3F) {   /* asm: register_count+(register_address-1)>0x3F → 越界 */
+    register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
+    *modbus_request_count_ptr = register_count;       /* 原0xE414/0xE41E/0xE42C */
+    *modbus_data_length_ptr = register_count << 1;
+    *modbus_transfer_count_ptr = *modbus_register_index_ptr + register_count;
+    if (register_count == 0 || *modbus_transfer_count_ptr > 0x3F) {
       tx_frame[0] = *slave_address; tx_frame[1] = 0x83; tx_frame[2] = 0x03;
       frame_crc = crc16((uint8_t *)tx_frame, 3); tx_frame[3] = frame_crc & 0xff; tx_frame[4] = frame_crc >> 8;
       uart3_tx_byte(5);
       return;
     }
     tx_frame[0] = *slave_address; tx_frame[1] = 0x03; tx_frame[2] = (uint8_t)(register_count << 1);
-    for (index = 0; index < register_count; index++) {
+    /* 原 BIN 0xE470..0xE4DE：循环条件是「tx 字节偏移(0x100017B4) < 2*count+3」且偏移
+     * 步长 2，故实际迭代 count+2 次（多读 2 个寄存器，数据被随后的 CRC 覆盖，仅残留
+     * 0x100017A8 末值 = start+count+1 与多余两次 modbus_read_reg 调用）。
+     * 寄存器号从 start-1 起、每次读后 +1（0xE4CA），故最后一次读的是 start+count。 */
+    *modbus_data_length_ptr = *modbus_data_length_ptr + 3;
+    *modbus_data_offset_ptr = 0;
+    while (*modbus_data_offset_ptr < *modbus_data_length_ptr) {
+      index = *modbus_data_offset_ptr;
       /* modbus_read_reg 把数据写入 *out_val(0x100017A4)，返回值恒为 0。
        * 原机码 bl 后用 ldrh r0,[rx] 回读 *out_val 取数据，不用返回值。 */
-      modbus_read_reg((uint32_t *)modbus_register_value_ptr, register_address - 1 + index);  /* 内部表 0 基 */
+      modbus_read_reg((uint32_t *)modbus_register_value_ptr, *modbus_register_index_ptr);
       write_value = (uint32_t)*(uint16_t *)modbus_register_value_ptr;
-      tx_frame[3 + index * 2] = (uint8_t)(write_value >> 8);
-      tx_frame[4 + index * 2] = (uint8_t)(write_value & 0xff);
+      tx_frame[3 + index] = (uint8_t)(write_value >> 8);
+      tx_frame[4 + index] = (uint8_t)(write_value & 0xff);
+      *modbus_data_offset_ptr = *modbus_data_offset_ptr + 2;
+      *modbus_register_index_ptr = *modbus_register_index_ptr + 1;  /* 原 BIN 0xE4CA：读后寄存器号自增 */
     }
     frame_crc = crc16((uint8_t *)tx_frame, 3 + register_count * 2);
     tx_frame[3 + register_count * 2] = frame_crc & 0xff;
