@@ -9,8 +9,8 @@ typedef struct { uint32_t address; const char *text; } EnglishText;
 static const EnglishText english_texts[] = {
   {0x0754,"FAULT ST"},{0x0760,"CALIB. ERROR"},{0x076c,"CAL MODE"},{0x0778,"V OUT 50%  "},
   {0x0784,"PARAM:"},{0x0790,"  STATUS: STOP  "},{0x4370,"INPUT:        % "},{0x4384,"V OUT:        V "},
-  {0x4398,"I OUT:        A "},{0x43ac,"    MODE:       "},{0x47dc,"FAULT "},{0x47e8,"RUN   "},
-  {0x47f0,"STOP "},{0x47fc,"CV  "},{0x4804,"CC  "},{0x480c,"OPEN"},
+  {0x4398,"I OUT:        A "},{0x43ac,"    MODE:       "},{0x47dc,"FAULT "},{0x47e8,"STOP  "},
+  {0x47f0,"RUN   "},{0x47fc,"CV  "},{0x4804,"CC  "},{0x480c,"OPEN"},
   {0x4814,"1.BASIC SET     "},{0x4824,"2.PROTECT SET   "},{0x4834,"3.COMM SET      "},{0x4844,"4.FACT RESET    "},
   {0x4854,"1.IU:          c"},{0x4868,"2.IV:          c"},{0x487c,"3.IW:          c"},{0x4890,"4.IOUT:        c"},
   {0x4d58,"1.RUN TIME:     "},{0x4d6c,"   60000H 30M   "},{0x4d80,"2.TOTAL TIME:   "},{0x4d9c,"  PWD: ------   "},

@@ -92,7 +92,8 @@ def check_strings():
         assert addr in by_addr, f"language UI translation missing 0x{addr:08x}"
     expected = {
         0x4384: "V OUT:        V ", 0x65bc: "1.OVP:         V",
-        0x47e8: "RUN   ", 0x6a78: "EVEN  ", 0x6a88: "NONE  ",
+        0x47e8: "STOP  ", 0x47f0: "RUN   ",
+        0x6a78: "EVEN  ", 0x6a88: "NONE  ",
         0x4d9c: "  PWD: ------   ", 0x4dc8: "  PWD: ------   ",
         0x64ec: "6.SYNC CAL      ", 0x6b34: "SYNC CAL",
         0x7034: "9.AMIN LIM      ", 0x7048: "10.PH SFT:      ",
