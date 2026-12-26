@@ -1,4 +1,5 @@
-/* Modbus 保持寄存器描述表与读写实现。 */
+/* Modbus 保持寄存器描述表与读写实现。
+ * 描述表下标对应协议寄存器低 8 位减 1；例如下标 0x37 对应寄存器 0x1038。 */
 
 #include <stdint.h>
 #include "common/types.h"
@@ -78,7 +79,7 @@ static const modbus_register_desc_t modbus_read_register_table[MODBUS_READ_REGIS
     [0x34] = {&parameter_current_calibration_c, PARAMETER_STORAGE_WORD},
     [0x35] = {&parameter_field_calibration, PARAMETER_STORAGE_WORD},
     [0x36] = {&parameter_voltage_calibration, PARAMETER_STORAGE_WORD},
-    [0x37] = {&parameter_emergency_stop, PARAMETER_STORAGE_BYTE},
+    [0x37] = {&parameter_emergency_stop, PARAMETER_STORAGE_BYTE}, /* 寄存器 0x1038：急停设置 */
     [0x38] = {&parameter_auxiliary_mode, PARAMETER_STORAGE_BYTE},
     [0x39] = {&parameter_feedback_mode, PARAMETER_STORAGE_BYTE},
     [0x3A] = {&parameter_input_mode, PARAMETER_STORAGE_BYTE},
@@ -179,7 +180,7 @@ static const modbus_register_desc_t modbus_write_register_table[MODBUS_WRITE_REG
     [0x34] = {&parameter_current_calibration_c, PARAMETER_STORAGE_WORD},
     [0x35] = {&parameter_field_calibration, PARAMETER_STORAGE_WORD},
     [0x36] = {&parameter_voltage_calibration, PARAMETER_STORAGE_WORD},
-    [0x37] = {&parameter_emergency_stop, PARAMETER_STORAGE_BYTE},
+    [0x37] = {&parameter_emergency_stop, PARAMETER_STORAGE_BYTE}, /* 寄存器 0x1038：急停设置 */
     [0x38] = {&parameter_auxiliary_mode, PARAMETER_STORAGE_BYTE},
     [0x39] = {&parameter_feedback_mode, PARAMETER_STORAGE_BYTE},
     [0x3A] = {&parameter_input_mode, PARAMETER_STORAGE_BYTE},

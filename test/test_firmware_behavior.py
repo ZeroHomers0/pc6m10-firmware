@@ -68,7 +68,31 @@ def main():
     result = fw.call(uc, "closed_loop_compute_throttled", (3000, 1000, 5, 3)) & 0xFFFFFFFF
     assert result == struct.unpack("<I", uc.mem_read(addr_accumulator, 4))[0]
     assert 0x5CC60 <= result <= 0x116520
-    print("firmware behavior ok: gpio/input/string/pid")
+
+    # PID 分段除数表：覆盖各量程边界及超范围保持原值
+    boundary_cases = [
+        (0, 8), (219, 8), (220, 15), (549, 15), (550, 30), (999, 30),
+        (1000, 42), (1499, 42), (1500, 55), (1999, 55), (2000, 80),
+        (2499, 80), (2500, 100), (2999, 100), (3000, 120), (3999, 120),
+        (4000, 150), (4999, 150), (5000, 180), (6000, 180),
+    ]
+    addr_divisor = memory["pid_divisor"][2]
+    addr_coef_p = memory["pid_coefficient_p"][2]
+    addr_coef_i = memory["pid_coefficient_i"][2]
+    addr_coef_d = memory["pid_coefficient_d"][2]
+    for voltage_range, expected_divisor in boundary_cases:
+        uc = fw.load_firmware()
+        uc.mem_write(addr_mode, b"\x00")
+        uc.mem_write(addr_voltage_range, struct.pack("<I", voltage_range))
+        uc.mem_write(addr_current_range, struct.pack("<I", 5000))
+        uc.mem_write(addr_divisor, struct.pack("<I", 0))
+        uc.mem_write(addr_coef_p, struct.pack("<I", 0))
+        uc.mem_write(addr_coef_i, struct.pack("<I", 0))
+        uc.mem_write(addr_coef_d, struct.pack("<I", 0))
+        fw.call(uc, "closed_loop_compute_pid", (1000, 500, 0, 0))
+        got = struct.unpack("<I", uc.mem_read(addr_divisor, 4))[0]
+        assert got == expected_divisor, (voltage_range, got, expected_divisor)
+    print("firmware behavior ok: gpio/input/string/pid/pid-range-table")
     return 0
 
 

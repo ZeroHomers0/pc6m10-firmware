@@ -249,8 +249,6 @@
 #define pid_selected_gain (*(volatile uint32_t *)0x1000211Cu)
 #define pid_divisor (*(volatile uint32_t *)0x10002128u)
 #define pid_divisor_source (*(volatile uint32_t *)0x10002024u)
-#define pid_divisor_channel_2 (*(volatile uint32_t *)0x10002128u)
-#define pid_divisor_source_ch2 (*(volatile uint32_t *)0x10002024u)
 #define pid_gain_register (*(volatile uint32_t *)0x10002124u)
 #define pid_coefficient_i (*(volatile uint32_t *)0x10002104u)
 #define pid_error_current (*(volatile uint32_t *)0x1000210Cu)

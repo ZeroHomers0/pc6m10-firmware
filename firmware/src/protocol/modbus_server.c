@@ -425,7 +425,7 @@ void modbus_process_frame(int arg) {
       parameter_field_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x37:
+    case 0x37: /* 寄存器 0x1037：电压校准参数 */
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }

@@ -456,49 +456,21 @@ void display_draw_string(int string_address, uint32_t row, uint32_t column, uint
 
 /* 单个数字 0..9 渲染 */
 void display_draw_digit(uint32_t digit, uint32_t row, uint32_t column, uint32_t invert) {
-  switch (digit) {
-  case 0:
-    display_draw_char8(0x30, row, column, invert);
-    break;
-  case 1:
-    display_draw_char8(0x31, row, column, invert);
-    break;
-  case 2:
-    display_draw_char8(0x32, row, column, invert);
-    break;
-  case 3:
-    display_draw_char8(0x33, row, column, invert);
-    break;
-  case 4:
-    display_draw_char8(0x34, row, column, invert);
-    break;
-  case 5:
-    display_draw_char8(0x35, row, column, invert);
-    break;
-  case 6:
-    display_draw_char8(0x36, row, column, invert);
-    break;
-  case 7:
-    display_draw_char8(0x37, row, column, invert);
-    break;
-  case 8:
-    display_draw_char8(0x38, row, column, invert);
-    break;
-  case 9:
-    display_draw_char8(0x39, row, column, invert);
+  if (digit > 9) {
+    return;
   }
-  return;
+  display_draw_char8('0' + digit, row, column, invert);
 }
 
 /* 3 位数字（前置空格补齐） */
 void display_draw_number3(int value, uint32_t row, int column, uint32_t invert) {
   if (value < 100) {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   } else {
     display_draw_digit(value / 100 & 0xff, row, column, invert);
   }
   if (value < 10) {
-    display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+    display_draw_char8(' ', row, column + 1U & 0xff, invert);
   } else {
     display_draw_digit((value / 10) % 10 & 0xff, row, column + 1U & 0xff, invert);
   }
@@ -509,17 +481,17 @@ void display_draw_number3(int value, uint32_t row, int column, uint32_t invert) 
 /* 4 位数字（前置空格补齐） */
 void display_draw_uint4(uint32_t value, uint32_t row, int column, uint32_t invert) {
   if (value < 1000) {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   } else {
     display_draw_digit(value / 1000 & 0xff, row, column, invert);
   }
   if (value < 100) {
-    display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+    display_draw_char8(' ', row, column + 1U & 0xff, invert);
   } else {
     display_draw_digit((value / 100) % 10, row, column + 1U & 0xff, invert);
   }
   if (value < 10) {
-    display_draw_char8(0x20, row, column + 2U & 0xff, invert);
+    display_draw_char8(' ', row, column + 2U & 0xff, invert);
   } else {
     display_draw_digit((value / 10) % 10, row, column + 2U & 0xff, invert);
   }
@@ -530,22 +502,22 @@ void display_draw_uint4(uint32_t value, uint32_t row, int column, uint32_t inver
 /* 5 位数字 */
 void display_draw_uint5(uint32_t value, uint32_t row, int column, uint32_t invert) {
   if (value < 10000) {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   } else {
     display_draw_digit(value / 10000 & 0xff, row, column, invert);
   }
   if (value < 1000) {
-    display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+    display_draw_char8(' ', row, column + 1U & 0xff, invert);
   } else {
     display_draw_digit((value / 1000) % 10, row, column + 1U & 0xff, invert);
   }
   if (value < 100) {
-    display_draw_char8(0x20, row, column + 2U & 0xff, invert);
+    display_draw_char8(' ', row, column + 2U & 0xff, invert);
   } else {
     display_draw_digit((value / 100) % 10, row, column + 2U & 0xff, invert);
   }
   if (value < 10) {
-    display_draw_char8(0x20, row, column + 3U & 0xff, invert);
+    display_draw_char8(' ', row, column + 3U & 0xff, invert);
   } else {
     display_draw_digit((value / 10) % 10, row, column + 3U & 0xff, invert);
   }
@@ -558,25 +530,25 @@ void display_draw_uint6(uint32_t value, uint32_t row, int column, uint32_t inver
   if (lcd_max_decimal_divisor - 1 < value) {
     display_draw_digit(value / lcd_max_decimal_divisor & 0xff, row, column, invert);
   } else {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   }
   if (value < 10000) {
-    display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+    display_draw_char8(' ', row, column + 1U & 0xff, invert);
   } else {
     display_draw_digit((value / 10000) % 10, row, column + 1U & 0xff, invert);
   }
   if (value < 1000) {
-    display_draw_char8(0x20, row, column + 2U & 0xff, invert);
+    display_draw_char8(' ', row, column + 2U & 0xff, invert);
   } else {
     display_draw_digit((value / 1000) % 10, row, column + 2U & 0xff, invert);
   }
   if (value < 100) {
-    display_draw_char8(0x20, row, column + 3U & 0xff, invert);
+    display_draw_char8(' ', row, column + 3U & 0xff, invert);
   } else {
     display_draw_digit((value / 100) % 10, row, column + 3U & 0xff, invert);
   }
   if (value < 10) {
-    display_draw_char8(0x20, row, column + 4U & 0xff, invert);
+    display_draw_char8(' ', row, column + 4U & 0xff, invert);
   } else {
     display_draw_digit((value / 10) % 10, row, column + 4U & 0xff, invert);
   }
@@ -590,10 +562,10 @@ void display_draw_signed_angle(int angle, uint32_t row, int column, uint32_t inv
   uint32_t magnitude;
 
   if (angle < 100) {
-    display_draw_char8(0x2d, row, column, invert); /* '-' */
+    display_draw_char8('-', row, column, invert);
     magnitude = 100U - angle & 0xff;
     if (magnitude < 10) {
-      display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+      display_draw_char8(' ', row, column + 1U & 0xff, invert);
     } else {
       display_draw_digit((magnitude / 10) % 10, row, column + 1U & 0xff, invert);
     }
@@ -601,12 +573,12 @@ void display_draw_signed_angle(int angle, uint32_t row, int column, uint32_t inv
   } else {
     magnitude = angle - 100U & 0xff;
     if (magnitude == 0) {
-      display_draw_char8(0x20, row, column, invert);
+      display_draw_char8(' ', row, column, invert);
     } else {
-      display_draw_char8(0x2b, row, column, invert); /* '+' */
+      display_draw_char8('+', row, column, invert);
     }
     if (magnitude < 10) {
-      display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+      display_draw_char8(' ', row, column + 1U & 0xff, invert);
     } else {
       display_draw_digit((magnitude / 10) % 10, row, column + 1U & 0xff, invert);
     }
@@ -618,15 +590,15 @@ void display_draw_signed_angle(int angle, uint32_t row, int column, uint32_t inv
 /* 偏移量显示 */
 void display_draw_offset(uint32_t offset, uint32_t row, int column, uint32_t invert) {
   if (offset < 0x148) {
-    display_draw_char8(0x2b, row, column, invert); /* '+' */
+    display_draw_char8('+', row, column, invert);
     offset = 0x148 - offset;
     if (offset < 100) {
-      display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+      display_draw_char8(' ', row, column + 1U & 0xff, invert);
     } else {
       display_draw_digit(offset / 100 & 0xff, row, column + 1U & 0xff, invert);
     }
     if (offset < 10) {
-      display_draw_char8(0x20, row, column + 2U & 0xff, invert);
+      display_draw_char8(' ', row, column + 2U & 0xff, invert);
     } else {
       display_draw_digit((offset / 10) % 10, row, column + 2U & 0xff, invert);
     }
@@ -634,17 +606,17 @@ void display_draw_offset(uint32_t offset, uint32_t row, int column, uint32_t inv
   } else {
     offset = offset - 0x148;
     if (offset == 0) {
-      display_draw_char8(0x20, row, column, invert);
+      display_draw_char8(' ', row, column, invert);
     } else {
-      display_draw_char8(0x2d, row, column, invert); /* '-' */
+      display_draw_char8('-', row, column, invert);
     }
     if (offset < 100) {
-      display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+      display_draw_char8(' ', row, column + 1U & 0xff, invert);
     } else {
       display_draw_digit(offset / 100 & 0xff, row, column + 1U & 0xff, invert);
     }
     if (offset < 10) {
-      display_draw_char8(0x20, row, column + 2U & 0xff, invert);
+      display_draw_char8(' ', row, column + 2U & 0xff, invert);
     } else {
       display_draw_digit((offset / 10) % 10, row, column + 2U & 0xff, invert);
     }
@@ -656,7 +628,7 @@ void display_draw_offset(uint32_t offset, uint32_t row, int column, uint32_t inv
 /* 2 位数字 */
 void display_draw_uint2(uint32_t value, uint32_t row, int column, uint32_t invert) {
   if (value < 10) {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   } else {
     display_draw_digit(value / 10 & 0xff, row, column, invert);
   }
@@ -667,17 +639,17 @@ void display_draw_uint2(uint32_t value, uint32_t row, int column, uint32_t inver
 /* 固定 1 位小数（4 位整数 + '.' + 1 位小数），如 XX.X */
 void display_draw_fixed_1dec(uint32_t value, uint32_t row, int column, uint32_t invert) {
   if (value < 1000) {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   } else {
     display_draw_digit(value / 1000 & 0xff, row, column, invert);
   }
   if (value < 100) {
-    display_draw_char8(0x20, row, column + 1U & 0xff, invert);
+    display_draw_char8(' ', row, column + 1U & 0xff, invert);
   } else {
     display_draw_digit((value / 100) % 10, row, column + 1U & 0xff, invert);
   }
   display_draw_digit((value / 10) % 10, row, column + 2U & 0xff, invert);
-  display_draw_char8(0x2e, row, column + 3U & 0xff, invert); /* '.' */
+  display_draw_char8('.', row, column + 3U & 0xff, invert);
   display_draw_digit(value % 10, row, column + 4U & 0xff, invert);
   return;
 }
@@ -685,12 +657,12 @@ void display_draw_fixed_1dec(uint32_t value, uint32_t row, int column, uint32_t 
 /* 1 位小数（2 位整数 + '.' + 1 位小数） */
 void display_draw_decimal1(uint32_t value, uint32_t row, int column, uint32_t invert) {
   if (value < 100) {
-    display_draw_char8(0x20, row, column, invert);
+    display_draw_char8(' ', row, column, invert);
   } else {
     display_draw_digit(value / 100 & 0xff, row, column, invert);
   }
   display_draw_digit((value / 10) % 10, row, column + 1U & 0xff, invert);
-  display_draw_char8(0x2e, row, column + 2U & 0xff, invert); /* '.' */
+  display_draw_char8('.', row, column + 2U & 0xff, invert);
   display_draw_digit(value % 10, row, column + 3U & 0xff, invert);
   return;
 }
