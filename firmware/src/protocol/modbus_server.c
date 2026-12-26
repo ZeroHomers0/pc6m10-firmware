@@ -102,169 +102,171 @@ void modbus_process_frame(int arg) {
       goto invalid_register_address;
     }
 
-    if (!((rx_frame[3] >= 0x01 && rx_frame[3] <= 0x1d) ||
-          (rx_frame[3] >= 0x21 && rx_frame[3] <= 0x28) ||
-          (rx_frame[3] >= 0x2f && rx_frame[3] <= 0x3e))) {
+    if (!((rx_frame[3] >= MODBUS_REG_CONTROL_MODE &&
+           rx_frame[3] <= MODBUS_REG_CURRENT_CALIBRATION_C_ALIAS) ||
+          (rx_frame[3] >= MODBUS_REG_RUNTIME_CURRENT_MINUTE &&
+           rx_frame[3] <= MODBUS_REG_OUTPUT_REFERENCE) ||
+          (rx_frame[3] >= MODBUS_REG_SLAVE_ADDRESS && rx_frame[3] <= MODBUS_REG_START_PHASE))) {
       goto invalid_register_address;
     }
     write_value = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
     *write_value_cache = write_value;
     switch (rx_frame[3]) {
-    case 0x01: /* 控制方式（uint8_t 参数，值<3） */
+    case MODBUS_REG_CONTROL_MODE: /* 控制方式（uint8_t 参数，值<3） */
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_control_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x02:
+    case MODBUS_REG_VOLTAGE_RANGE:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_voltage_range = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x03:
+    case MODBUS_REG_CURRENT_RANGE:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_current_range = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x04:
+    case MODBUS_REG_TRANSFORMER_RATIO:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_transformer_ratio = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x05:
+    case MODBUS_REG_VOLTAGE_LIMIT:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_voltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x06:
+    case MODBUS_REG_CURRENT_LIMIT:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_current_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x07:
+    case MODBUS_REG_SOFT_START_TIME:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_soft_start_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x08:
+    case MODBUS_REG_SOFT_STOP_TIME:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_soft_stop_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x09:
+    case MODBUS_REG_PHASE_LIMIT:
       if (write_value >= 181) {
         goto invalid_register_value;
       }
       parameter_phase_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0A:
+    case MODBUS_REG_MASTER_SLAVE_OFFSET:
       if (write_value >= 161 || write_value <= 39) {
         goto invalid_register_value;
       }
       parameter_master_slave_offset = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0B:
+    case MODBUS_REG_CONTROL_METHOD:
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_control_method = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0C:
+    case MODBUS_REG_START_MODE:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_start_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0D:
+    case MODBUS_REG_OVERVOLTAGE_LIMIT:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_overvoltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0E:
+    case MODBUS_REG_OVERVOLTAGE_TIME:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_overvoltage_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0F:
+    case MODBUS_REG_UNDERVOLTAGE_LIMIT:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_undervoltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x10:
+    case MODBUS_REG_UNDERVOLTAGE_TIME:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_undervoltage_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x11:
+    case MODBUS_REG_IF_OVERLOAD_LIMIT:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_if_overload_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x12:
+    case MODBUS_REG_IF_OVERLOAD_TIME:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_if_overload_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x13:
+    case MODBUS_REG_CT_OVERLOAD_LIMIT:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_ct_overload_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x14:
+    case MODBUS_REG_CT_OVERLOAD_TIME:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_ct_overload_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x15:
+    case MODBUS_REG_PHASE_LOSS_ENABLE:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_phase_loss_enable = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x16:
+    case MODBUS_REG_PHASE_BALANCE:
       if (write_value >= 61) {
         goto invalid_register_value;
       }
       parameter_phase_balance = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x17: /* 控制方式（1..4）+ 对应增益组复制到活动槽 */
+    case MODBUS_REG_PID_PROFILE: /* PID 曲线组（1..4）+ 对应增益组复制到活动槽 */
       if (write_value >= 5 || write_value == 0) {
         goto invalid_register_value;
       }
@@ -272,7 +274,7 @@ void modbus_process_frame(int arg) {
       reload_active_pid_gains();
       parameters_sync_to_eeprom();
       break;
-    case 0x18: /* 第4组增益1（1..128）；重装当前组两个活动增益 */
+    case MODBUS_REG_PID_PROFILE4_GAIN_A: /* 第4组增益1（1..128）；重装当前组两个活动增益 */
       if (write_value >= 129 || write_value == 0) {
         goto invalid_register_value;
       }
@@ -280,7 +282,7 @@ void modbus_process_frame(int arg) {
       reload_active_pid_gains();
       parameters_sync_to_eeprom();
       break;
-    case 0x19: /* 第4组增益2（1..128）；重装当前组两个活动增益 */
+    case MODBUS_REG_PID_PROFILE4_GAIN_B: /* 第4组增益2（1..128）；重装当前组两个活动增益 */
       if (write_value >= 129 || write_value == 0) {
         goto invalid_register_value;
       }
@@ -288,186 +290,186 @@ void modbus_process_frame(int arg) {
       reload_active_pid_gains();
       parameters_sync_to_eeprom();
       break;
-    case 0x1A:
+    case MODBUS_REG_PHASE_CALIB:
       if (write_value >= 200 || write_value <= 1) {
         goto invalid_register_value;
       }
       parameter_phase_calib = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x1B:
+    case MODBUS_REG_CURRENT_CALIBRATION_A_ALIAS:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_a = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x1C:
+    case MODBUS_REG_CURRENT_CALIBRATION_B_ALIAS:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_b = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x1D:
+    case MODBUS_REG_CURRENT_CALIBRATION_C_ALIAS:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_c = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x21:
+    case MODBUS_REG_RUNTIME_CURRENT_MINUTE:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_current_minute = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x22:
+    case MODBUS_REG_RUNTIME_CURRENT_HOUR:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_current_hour = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x23:
+    case MODBUS_REG_RUNTIME_TOTAL_MINUTE:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_total_minute = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x24:
+    case MODBUS_REG_RUNTIME_TOTAL_HOUR:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_total_hour = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x25:
+    case MODBUS_REG_OUTPUT_FAULT_FLAGS:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       output_fault_flags = 0;
       break;
-    case 0x26: /* 特殊：仅允许写 0 → i2c_write_reg(0,5/6)（无 param_sync） */
+    case MODBUS_REG_CONFIG_MAGIC_CLEAR: /* 写 0 清除 EEPROM 配置魔数（无参数同步） */
       if (write_value != 0) {
         goto invalid_register_value;
       }
       break;
-    case 0x27:
+    case MODBUS_REG_RUN_STOP_STATE:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       run_stop_state = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x28:
+    case MODBUS_REG_OUTPUT_REFERENCE: /* 单写路径写入 frequency_reference */
       if (write_value > 1000) {
         goto invalid_register_value;
       }
       frequency_reference = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x2F:
+    case MODBUS_REG_SLAVE_ADDRESS:
       if (write_value >= 248 || write_value == 0) {
         goto invalid_register_value;
       }
       *slave_address = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x30:
+    case MODBUS_REG_BAUD_INDEX:
       if (write_value >= 8) {
         goto invalid_register_value;
       }
       communication_baud_index = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x31:
+    case MODBUS_REG_FRAME_MODE:
       if (write_value >= 4) {
         goto invalid_register_value;
       }
       communication_frame_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x32:
+    case MODBUS_REG_COMMUNICATION_DETECTION:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       communication_detection = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x33:
+    case MODBUS_REG_CURRENT_CALIBRATION_A:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_a = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x34:
+    case MODBUS_REG_CURRENT_CALIBRATION_B:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_b = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x35:
+    case MODBUS_REG_CURRENT_CALIBRATION_C:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_c = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x36:
+    case MODBUS_REG_FIELD_CALIBRATION:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_field_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x37: /* 寄存器 0x1037：电压校准参数 */
+    case MODBUS_REG_VOLTAGE_CALIBRATION: /* 电压校准参数 */
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_voltage_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x38:
+    case MODBUS_REG_EMERGENCY_STOP:
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_emergency_stop = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x39:
+    case MODBUS_REG_AUXILIARY_MODE:
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_auxiliary_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3A:
+    case MODBUS_REG_FEEDBACK_MODE:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_feedback_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3B:
+    case MODBUS_REG_INPUT_MODE:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_input_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3C:
+    case MODBUS_REG_OUTPUT_PHASE:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_output_phase = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3D: /* 远程使能：值<101；非 0 → bsp_gpio_p0_20_set(1)，0 → (0) */
+    case MODBUS_REG_REMOTE_ENABLE: /* 远程使能：值<101；非 0 → bsp_gpio_p0_20_set(1)，0 → (0) */
       if (write_value >= 101) {
         goto invalid_register_value;
       }
@@ -479,7 +481,7 @@ void modbus_process_frame(int arg) {
       parameter_remote_enable = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3E:
+    case MODBUS_REG_START_PHASE:
       if (write_value >= 181) {
         goto invalid_register_value;
       }
@@ -500,11 +502,12 @@ void modbus_process_frame(int arg) {
     tx_frame[6] = frame_crc & 0xff;
     tx_frame[7] = frame_crc >> 8;
     uart3_tx_byte(8);
-    if (rx_frame[3] == 0x26) {
+    if (rx_frame[3] == MODBUS_REG_CONFIG_MAGIC_CLEAR) {
       i2c_write_reg(0, 5);
       i2c_write_reg(0, 6);
     }
-    if (rx_frame[3] == 0x25 || rx_frame[3] == 0x26) {
+    if (rx_frame[3] == MODBUS_REG_OUTPUT_FAULT_FLAGS ||
+        rx_frame[3] == MODBUS_REG_CONFIG_MAGIC_CLEAR) {
       for (;;) {
       }
     }
@@ -546,7 +549,7 @@ void modbus_process_frame(int arg) {
     register_address = (uint32_t)rx_frame[3];
     modbus_start_register = register_address;
     modbus_register_index = register_address - 1;
-    if (register_address == 0 || register_address > 0x3E) {
+    if (register_address == 0 || register_address > MODBUS_REG_START_PHASE) {
       tx_frame[0] = *slave_address;
       tx_frame[1] = 0x90;
       tx_frame[2] = 0x02; /* 非法地址 */
@@ -558,10 +561,10 @@ void modbus_process_frame(int arg) {
     }
     register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
     modbus_transfer_count = register_count; /* 地址有效后记录请求数量。 */
-    if (register_count != 0 && register_count <= 0x3E) {
+    if (register_count != 0 && register_count <= MODBUS_WRITE_REGISTER_COUNT) {
       modbus_data_length = rx_frame[6]; /* 数量有效后记录数据字节数。 */
     }
-    if (register_count == 0 || register_count > 0x3E ||
+    if (register_count == 0 || register_count > MODBUS_WRITE_REGISTER_COUNT ||
         modbus_data_length != (register_count << 1)) {
       tx_frame[0] = *slave_address;
       tx_frame[1] = 0x90;
@@ -610,7 +613,7 @@ void modbus_process_frame(int arg) {
     register_address = (uint32_t)rx_frame[3];
     modbus_start_register = register_address; /* 更新寄存器起始地址。 */
     modbus_register_index = register_address - 1;
-    if (register_address == 0 || register_address > 0x3F) {
+    if (register_address == 0 || register_address > MODBUS_REG_OUTPUT_DIVISOR) {
       tx_frame[0] = *slave_address;
       tx_frame[1] = 0x83;
       tx_frame[2] = 0x02;
@@ -624,7 +627,7 @@ void modbus_process_frame(int arg) {
     modbus_request_count = register_count; /* 更新寄存器请求数量。 */
     modbus_data_length = register_count << 1;
     modbus_transfer_count = modbus_register_index + register_count;
-    if (register_count == 0 || modbus_transfer_count > 0x3F) {
+    if (register_count == 0 || modbus_transfer_count > MODBUS_READ_REGISTER_COUNT) {
       tx_frame[0] = *slave_address;
       tx_frame[1] = 0x83;
       tx_frame[2] = 0x03;

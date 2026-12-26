@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""检查 Modbus 保持寄存器读/写描述表与内存映射一致性。"""
+"""检查 Modbus 寄存器地址枚举、读写描述表与处理路径的一致性。"""
 import re
 import sys
 from pathlib import Path
@@ -8,26 +8,49 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "support"))
 import firmware_runner as fw
 
 
-def parse_table(text, table_name):
+def parse_register_addresses(text):
+    addresses = {}
+    for name, value in re.findall(r"(MODBUS_REG_\w+)\s*=\s*0x([0-9A-Fa-f]+)", text):
+        address = int(value, 16)
+        assert name not in addresses, f"重复的寄存器名称: {name}"
+        addresses[name] = address
+    values = list(addresses.values())
+    assert len(set(values)) == len(values), "寄存器枚举地址重复"
+    assert set(values) == set(range(1, 0x40)), f"寄存器枚举未完整覆盖 0x01-0x3F: {len(values)}"
+    return addresses
+
+
+def parse_table(text, table_name, addresses):
     start = text.index(table_name)
     end = text.index("};", start)
     body = text[start:end]
+    assert not re.search(r"\[0x", body), f"{table_name} 仍含十六进制表下标"
     entries = {}
     for match in re.finditer(
-        r"\[0x([0-9A-Fa-f]+)\]\s*=\s*\{\s*(?:&\s*)?(\w+)\s*,\s*"
+        r"\[(MODBUS_REG_\w+)\s*-\s*1\]\s*=\s*\{\s*(?:&\s*)?(\w+)\s*,\s*"
         r"(PARAMETER_STORAGE_(?:BYTE|WORD)|0)\s*\}",
         body,
     ):
-        entries[int(match.group(1), 16)] = (match.group(2), match.group(3))
+        name = match.group(1)
+        assert name in addresses, f"{table_name} 使用了未定义寄存器: {name}"
+        index = addresses[name] - 1
+        assert index not in entries, f"{table_name} 表下标重复: {index:#x}"
+        entries[index] = (match.group(2), match.group(3))
     return entries
 
 
 def main():
-    text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_registers.c").read_text(encoding="utf-8")
-    read_table = parse_table(text, "modbus_read_register_table")
-    write_table = parse_table(text, "modbus_write_register_table")
+    header_text = (fw.FIRMWARE_DIR / "include" / "protocol" / "modbus.h").read_text(encoding="utf-8")
+    register_text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_registers.c").read_text(encoding="utf-8")
+    server_text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_server.c").read_text(encoding="utf-8")
+
+    addresses = parse_register_addresses(header_text)
+    read_table = parse_table(register_text, "modbus_read_register_table", addresses)
+    write_table = parse_table(register_text, "modbus_write_register_table", addresses)
     memory = fw.parse_memory_map()
 
+    assert addresses["MODBUS_REG_VOLTAGE_CALIBRATION"] == 0x37
+    assert addresses["MODBUS_REG_EMERGENCY_STOP"] == 0x38
     assert set(read_table) == set(range(0x3F)), f"read 表寄存器范围异常: {len(read_table)}"
     assert set(write_table) == set(range(0x3E)), f"write 表寄存器范围异常: {len(write_table)}"
 
@@ -52,7 +75,24 @@ def main():
     assert read_table[0x00][0] == "parameter_control_mode"
     assert read_table[0x2E][0] == "communication_slave_address"
     assert write_table[0x2F][0] == "communication_baud_index"
-    print(f"modbus tables ok: read={len(read_table)} write={len(write_table)}")
+
+    # 单寄存器写分支和地址上限检查必须使用寄存器枚举，禁止退回裸十六进制。
+    assert not re.search(r"case\s+0x", server_text), "modbus_server.c 仍含十六进制 case 标签"
+    cases = re.findall(r"case\s+(MODBUS_REG_\w+):", server_text)
+    assert len(cases) == len(set(cases)), "modbus_server.c 存在重复 case 寄存器"
+    for name in cases:
+        assert name in addresses, f"modbus_server.c 使用了未定义寄存器: {name}"
+    assert "case MODBUS_REG_VOLTAGE_CALIBRATION:" in server_text
+    assert "case MODBUS_REG_EMERGENCY_STOP:" in server_text
+    assert "register_address > MODBUS_REG_OUTPUT_DIVISOR" in server_text
+    assert "register_address > MODBUS_REG_START_PHASE" in server_text
+    assert "modbus_transfer_count > MODBUS_READ_REGISTER_COUNT" in server_text
+    assert "register_count > MODBUS_WRITE_REGISTER_COUNT" in server_text
+
+    print(
+        f"modbus tables ok: regs={len(addresses)} read={len(read_table)} "
+        f"write={len(write_table)} cases={len(cases)}"
+    )
     return 0
 
 
