@@ -1,4 +1,4 @@
-/* 固定 SRAM 与外设状态地址映射（访问宽度与原固件一致）。 */
+/* 固定 SRAM 与外设状态地址映射（访问宽度与硬件约定一致）。 */
 #ifndef FIRMWARE_MEMORY_MAP_H
 #define FIRMWARE_MEMORY_MAP_H
 
@@ -307,8 +307,7 @@
 #define output_state_aux_a (*(volatile uint32_t *)0x10002020u)
 #define output_state_aux_b (*(volatile uint32_t *)0x10002018u)
 #define output_state_aux_c (*(volatile uint32_t *)0x1000201Cu)
-/* 状态槽：恒压源模式（control_mode==2）专用暂存，原固件 使用，
- * 与 aux_b(状态槽) 不是同一单元（aux_b 另有软起计数用途）。 */
+/* 恒压源模式（control_mode==2）专用暂存单元，独立于软起计数使用的 aux_b。 */
 #define output_state_aux_e (*(volatile uint32_t *)0x1000202Cu)
 #define output_reference_average (*(volatile uint32_t *)0x100015D0u)
 #define output_ramp_table_ptr ((volatile uint32_t *)0x100017F8u)

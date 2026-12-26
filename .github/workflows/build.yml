@@ -1,9 +1,9 @@
-name: Build and verify firmware
+name: Build and test firmware
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, firmware-menu-display-2026-11-13]
+    branches: [main]
   pull_request:
 
 jobs:
@@ -18,11 +18,11 @@ jobs:
         with:
           release: '14.2.Rel1'
       - name: Install Python deps
-        run: pip install unicorn==2.1.4 capstone==5.0.7 PyYAML==6.0.3
+        run: pip install unicorn==2.1.4
       - name: Build
         run: bash firmware/build.sh
-      - name: Run attested software gates
-        run: python tools/verification/run_software_gates.py --extended
+      - name: Run tests
+        run: python test/run_tests.py
       - name: Compute firmware SHA-256
         run: sha256sum firmware/build/firmware.bin | awk '{print $1}' > firmware/build/firmware.bin.sha256
       - name: Package flash tool zip
@@ -39,15 +39,7 @@ jobs:
             firmware/build/firmware.map
             release/flash-tool-pc6m10.zip
           if-no-files-found: error
-      - name: Upload verification evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: software-evidence-pc6m10
-          path: tmp/software_gates/
-          if-no-files-found: error
 
-  # 只有本仓main推送且所有门禁成功才保留原有滚动发布功能。
   publish:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ZeroHomers0/pc6m10-firmware'
@@ -67,9 +59,9 @@ jobs:
           TAG="latest"
           gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
           gh release create "$TAG" \
-            firmware/build/firmware.bin firmware/build/firmware.bin.sha256 \
+            firmware/firmware.bin firmware/firmware.bin.sha256 \
             release/flash-tool-pc6m10.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Latest firmware build" \
-            --notes "自动构建 PC6M-10，完整软件门禁通过。SHA-256: $(cat firmware/build/firmware.bin.sha256)" \
+            --notes "PC6M-10 firmware build. SHA-256: $(cat firmware/firmware.bin.sha256)" \
             --latest

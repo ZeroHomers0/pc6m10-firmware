@@ -1,4 +1,4 @@
-/* 英文界面字符串映射表（按原 Flash 地址索引）。 */
+/* 英文界面字符串映射表（按显示字符串地址索引）。 */
 
 #include <stdint.h>
 #include "common/types.h"
@@ -175,6 +175,7 @@ static const ui_text_entry_t english_texts[] = {{0x0754, "FAULT ST"},
                                                 {0xffff0003, "1.CHINESE"},
                                                 {0xffff0004, "2.ENGLISH"}};
 
+/* 返回当前语言下的显示字符串指针；英文模式查表替换，未命中时使用中文地址。 */
 uint32_t ui_language_translate(uint32_t canonical_address, uint32_t chinese_address) {
   uint32_t i;
   if (ui_language_get() != UI_LANGUAGE_ENGLISH)

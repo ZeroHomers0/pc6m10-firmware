@@ -71,5 +71,5 @@ connect → VTref/CRP 检查 → savebin 完整备份 → 安全门 → erase �
 | 现象 | 处置 |
 |---|---|
 | `connect` 找不到 SW-DP | 先查四根主信号线（SWDIO/SWCLK/VTref/GND）接触，重新插紧 |
-| 固件复用 SWD 脚连不上 | 需 connect-under-reset（见仓库 `操作文档.md` §3.2） |
+| 固件复用 SWD 脚连不上 | 需 connect-under-reset（见 `docs/DEVELOPMENT.md`） |
 | 校验失败 / 烧写报错 | 查接线、供电、驱动 |

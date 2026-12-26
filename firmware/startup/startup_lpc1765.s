@@ -1,19 +1,15 @@
-/* =============================================================================
- * startup.s — LPC1765 Cortex-M3 启动（firmware/startup.s）
- *
- * GCC 方案替代原 IAR 启动链（Reset→iar_program_start→iar_data_init→main）。
- * 顺序：
- *   1. 拷贝原始固件 SRAM 镜像（firmware/assets/ram_data_image.bin，VMA=0x10000000，LMA=flash）
- *      —— 恢复反编译代码绝对指针指向的 .data 初始值
- *   2. 清零原始 .bss 区（0x1000213C-0x100029C8）
- *   3. 拷贝本固件 C 代码 .data + 清零 .bss（链接器符号）
- *   4. 调 main()（main 自带 SystemInit→…→主循环）
- * ========================================================================== */
+/* Cortex-M3 启动代码：
+ *   1. 将 SRAM0 初始化数据镜像从 Flash 拷贝到 0x10000000；
+ *   2. 清零 SRAM0 的 .bss 区域；
+ *   3. 拷贝 .data 并清零 .bss（SRAM1 数据区）；
+ *   4. 跳转 main()。
+ * 向量表包含 Cortex-M3 异常、LPC1765 外设中断与保留槽位；未实现的中断使用弱默认自旋处理。
+ */
     .syntax unified
     .cpu cortex-m3
     .thumb
 
-/* ── 初始栈顶：原始复位向量 0x100029C8 ── */
+/* 初始栈顶由链接脚本 _estack 定义。 */
 
 /* ═══════════════ 向量表（flash 0x0）═══════════════ */
     .section .isr_vector,"a",%progbits
@@ -91,21 +87,21 @@ _crp_word:
     .global Reset_Handler
     .type   Reset_Handler, %function
 Reset_Handler:
-    /* 1. 拷贝原始 SRAM 镜像 flash→RAM */
+    /* 1. 将 SRAM 初始化镜像从 Flash 拷贝到 SRAM0 */
     ldr     r0, =_ram_image_lma_start
     ldr     r1, =_ram_image_vma_start
     ldr     r2, =_ram_image_vma_end
     bl      copy_loop
-    /* 2. 清零原始 .bss 区 */
+    /* 2. 清零 SRAM0 的 .bss 区域 */
     ldr     r0, =_ram_bss_start
     ldr     r1, =_ram_bss_end
     bl      zero_loop
-    /* 3a. 拷贝本固件 .data */
+    /* 3a. 拷贝 .data 到 SRAM1 */
     ldr     r0, =_sidata
     ldr     r1, =_sdata
     ldr     r2, =_edata
     bl      copy_loop
-    /* 3b. 清零本固件 .bss */
+    /* 3b. 清零 SRAM1 的 .bss */
     ldr     r0, =_sbss
     ldr     r1, =_ebss
     bl      zero_loop
@@ -113,7 +109,7 @@ Reset_Handler:
     bl      main
     b       .
 
-/* ── 工具函数（r0=LMA/src、r1=VMA/dst、r2=end）── */
+/* 拷贝/清零辅助循环：r0=源, r1=目标, r2=结束地址。 */
 copy_loop:
     cmp     r1, r2
     beq     copy_done
@@ -134,7 +130,7 @@ zero_done:
 
     .size   Reset_Handler, . - Reset_Handler
 
-/* ═══════════════ 弱默认中断处理（vectors.c 强定义覆盖）═══════════════ */
+/* 弱默认中断处理，应用模块提供强符号时覆盖。 */
     .macro  weak_handler name
     .weak   \name
     .type   \name, %function

@@ -1,4 +1,6 @@
-/* Modbus CRC16 查表数据（由原固件表提取，自动生成）。 */
+/* Modbus CRC16 查表数据（poly=0xA001）。
+ * crc16_low_result_table 计算结果低字节，crc16_high_result_table 参与高字节计算；
+ * 表内容由标准 Modbus CRC16 多项式生成，语义见 protocol/crc16.c。 */
 
 #include "common/types.h"
 

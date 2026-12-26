@@ -8,6 +8,7 @@
 #include "app/ui_strings.h"
 #include "app/frequency_adjust.h"
 
+/* 联锁页面频率微调：处理按键增减、上下限钳位、EEPROM 同步和启停标志。 */
 void frequency_adjust_process(key_code_t key_code) {
   volatile uint32_t *frequency_value = &frequency_adjust_value;
   int debounce_event;

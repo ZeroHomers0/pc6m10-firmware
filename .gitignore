@@ -1,39 +1,22 @@
-# =============================================================================
-# .gitignore — LPC1765FBD100 decompiled 逆向工程项目
-# 原则：提交「资产/源码/文档/脚本」，排除「构建产物 / Ghidra 临时工程 / 可重建镜像」
-# =============================================================================
-
-# —— 构建产物（firmware/build.sh 输出到 firmware/build/，可重建）——
+# 构建产物
 firmware/build/
 firmware/*.o
-firmware/src/*.o
-firmware/*.hex
+firmware/src/**/*.o
 firmware/*.elf
-firmware/*.map
 firmware/*.bin
+firmware/*.hex
+firmware/*.map
 
-# —— 可重建的提取镜像（由 LPC1765.bin + 解压/生成脚本重建；如要留档请注释这两行）——
-docs/_data_image.bin
-firmware/data_image.bin
-
-# —— Ghidra 临时分析工程（勿入库，可随时重开）——
-tools/_ghidra_proj/
-
-# —— 原固件备份（只读 dump，铁律：绝不提交到公共仓库）——
-backup/
-
-# —— 烧写工具下载产物（tools/flash/flash_release.sh 生成，可重建）——
+# 发布与本地烧写备份/日志
 release/
+backup/
+*.log
 
-# —— 根目录提取临时文件（docx/字符串池分析中间产物，勿入库）——
-/_*.txt
-/tmp/
-
-# —— 本地 IDE 调试配置（官方板 LinkServer/Cortex-Debug，仅本机，不入库）——
-.vscode/
-
-# —— 常见垃圾 ——
-*.pyc
+# Python
 __pycache__/
-*.csv
-*.lnk
+*.pyc
+
+# 编辑器与本地临时文件
+.vscode/
+tmp/
+*.tmp

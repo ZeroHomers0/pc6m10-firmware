@@ -9,6 +9,7 @@
 #include "app/output_stage.h"
 #include "app/closed_loop.h"
 
+/* 过压保护检测：电压超过阈值并持续设定时间后置位过压故障标志。 */
 static void output_check_overvoltage(void) {
   if ((parameter_overvoltage_limit == 0) || (adc_voltage_output <= parameter_overvoltage_limit)) {
     output_overvoltage_counter = 0;
@@ -33,6 +34,7 @@ static void output_check_undervoltage(void) {
   }
 }
 
+/* 缺相/电流不平衡保护：按不同不平衡程度分级延时置位故障标志。 */
 static void output_check_phase_imbalance(void) {
   if (parameter_if_overload_limit != 0) {
     output_phase_imbalance_counter = output_phase_imbalance_counter + 1;
@@ -66,6 +68,8 @@ static void output_check_phase_imbalance(void) {
   }
 }
 
+/* 输出级周期处理：每 9
+ * 拍执行一次，完成保护检查、软起停斜坡、PID/开环给定、触发角计算、输出使能和停机复位。 */
 void output_stage(void) {
   volatile uint8_t *scheduler_tick_ptr;
   volatile uint32_t *working_word_ptr;
@@ -98,11 +102,11 @@ void output_stage(void) {
       }
     }
     if ((parameter_output_mode == '\x01') && (9 < adc_output_reference)) {
-      /* —— 过压保护（状态槽 阈值 / 状态槽 延时上限）—— */
+
       output_check_overvoltage();
-      /* —— 欠压保护（状态槽 阈值）—— */
+
       output_check_undervoltage();
-      /* —— 缺相/不平衡保护（状态槽 判据，多级延时）—— */
+
       output_check_phase_imbalance();
       working_value_ptr = &output_protection_counter;
       output_protection_counter = output_protection_counter + 1;
@@ -111,7 +115,7 @@ void output_stage(void) {
         output_soft_start_state = 1;
       }
       if (parameter_control_mode == '\0') {
-        /* —— 软起动斜坡状态机（状态槽：0=停 4=运行 5=稳定）—— */
+
         output_current_difference = output_reference_average;
         pid_divisor_source = 0;
         if (output_run_state == 0) {
@@ -162,7 +166,7 @@ void output_stage(void) {
           }
         }
         if (output_run_state == 5) {
-          /* —— 第一路闭环运行（状态槽..F2A4 反馈/给定比较 + PID）—— */
+
           output_fault_state = 0;
           working_value_ptr = &output_state_aux_b;
           if ((adc_field_output < parameter_current_limit) ||
@@ -268,7 +272,7 @@ void output_stage(void) {
         }
       }
       if (parameter_control_mode == '\x01') {
-        /* —— 第二路闭环（状态槽.. 软起 + PID + 钳位）—— */
+
         output_current_difference = output_reference_average;
         pid_divisor_source = 0;
         if (output_run_state == 0) {
@@ -318,7 +322,7 @@ void output_stage(void) {
           }
         }
         if (output_run_state == 5) {
-          /* —— 第二路闭环运行（状态槽..F740）—— */
+
           output_fault_state = 0;
           working_value_ptr = &output_state_aux_b;
           if ((adc_voltage_output < parameter_voltage_limit) ||
@@ -425,7 +429,7 @@ void output_stage(void) {
       }
       working_value_ptr = &output_state_aux_e;
       if (parameter_control_mode == '\x02') {
-        /* —— 恒压源模式（状态槽..F794）—— */
+
         output_state_aux_e = adc_output_reference;
         constant_voltage_output_ptr = &output_current_difference;
         output_current_difference = *working_value_ptr % 10000;
@@ -488,7 +492,7 @@ void output_stage(void) {
     if (((parameter_output_mode == '\0') && (*(volatile int *)&output_run_state != 0)) &&
         (run_request == '\x01')) {
       /* —— 运行联锁解除：全部输出复位 —— */
-      /* 原固件：第三条件读 状态槽(run_request)，不是 fault_state(状态槽) */
+      /* 联锁解除条件由运行请求信号与输出模式共同决定，故障状态不参与该判断。 */
       board_outputs_set_safe();
       *(volatile uint32_t *)&output_ramp_counter = 0;
       *(volatile uint32_t *)&output_ramp_value = 0;
@@ -618,14 +622,7 @@ void EINT2_IRQHandler(void) {
   return;
 }
 
-/* EINT3 ISR：急停/外部控制锁存
- * 状态槽=input_state、状态槽=mode_byte（正/反转模式）、
- * 状态槽=input_locked、状态槽 消抖计数、
- * 状态槽=phase_cnt（相位窗口判断）、状态槽=freq_hz、
- * 状态槽=hold_count（保持计数超时 → 复位运行）、
- * 后半段为输出预置：按 freq_hz（'2'=50Hz/'<'=60Hz）与 out_phase(0/1) 查表
- * 计算 scale_byte_ptr/out_div/MR0（0x1000D0C+0x18）与触发使能
- * 局部：work_ptr=消抖计数/保持计数/输出区复用指针；scale_byte_ptr=输出比例(0x1000 输出区)指针 */
+/* 相位中断处理：对过零输入消抖、锁定频率、处理保持超时复位并预置 TIMER2 触发参数。 */
 static void output_process_phase_interrupt(void) {
   volatile uint8_t *work_ptr;
   volatile uint8_t *scale_byte_ptr;
@@ -797,6 +794,7 @@ static void output_process_phase_interrupt(void) {
   }
 }
 
+/* 外部急停/控制锁存中断：记录输入状态与模式并执行相位中断处理。 */
 void EINT3_IRQHandler(void) {
   SYSTEM_CONTROL->external_interrupt = SYSTEM_CONTROL->external_interrupt | 8; /* EXTINT 清 EINT3 */
   if (*(volatile int *)&output_run_state == 0) {

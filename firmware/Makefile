@@ -1,5 +1,5 @@
 # =============================================================================
-# firmware/Makefile — LPC1765 固件构建（与 build.sh / build.ps1 等价）
+# firmware/Makefile — LPC1765 固件构建（与 build.sh / build.ps1 规则一致）
 # 用法：make / make clean / make size / make dump
 # =============================================================================
 TC ?= $(patsubst %/,%,$(dir $(shell command -v arm-none-eabi-gcc 2>/dev/null)))

@@ -52,7 +52,7 @@ typedef struct {
   volatile uint32_t PERIPHERAL_CLOCK_SELECT0; /* +0x1A8 */
   volatile uint32_t PERIPHERAL_CLOCK_SELECT1; /* +0x1AC */
   volatile uint8_t RESERVED5[0x18];
-  volatile uint32_t CLOCK_OUTPUT_CONFIG; /* +0x1C8：原机启动末尾写 0，关闭 CLKOUT */
+  volatile uint32_t CLOCK_OUTPUT_CONFIG; /* +0x1C8：CLKOUT 时钟输出配置，写 0 关闭输出 */
 } LPC_CLOCK_CONTROL_TypeDef;
 
 typedef struct {
@@ -174,11 +174,11 @@ typedef struct {
 #define U3THR REG8(UART3_BASE + 0x00)
 #define U3DLL REG8(UART3_BASE + 0x00)
 #define U3DLM REG8(UART3_BASE + 0x04)
-#define U3IER REG32(UART3_BASE + 0x04) /* DLAB=0 时读改写此 8 位(反汇编 word 置位) */
-#define U3IIR REG8(UART3_BASE + 0x08)  /* 反汇编 ldrb：只读 8 位 */
-#define U3FCR REG8(UART3_BASE + 0x08)  /* 反汇编 strb：只写 8 位 */
+#define U3IER REG32(UART3_BASE + 0x04) /* 中断使能寄存器，UART3 初始化时按 32 位读改写 */
+#define U3IIR REG8(UART3_BASE + 0x08) /* 中断标识寄存器（只读，8 位访问） */
+#define U3FCR REG8(UART3_BASE + 0x08) /* FIFO 控制寄存器（只写，8 位访问） */
 #define U3LCR REG8(UART3_BASE + 0x0C)
-#define U3LSR REG8(UART3_BASE + 0x14) /* 反汇编 ldrb：只读 8 位 */
+#define U3LSR REG8(UART3_BASE + 0x14)
 
 static inline uint32_t uart3_read_iir_word(void) {
   return REG32(UART3_BASE + 0x08);

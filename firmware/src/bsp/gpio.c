@@ -7,8 +7,8 @@
 #include "bsp/gpio.h"
 
 /* 输入引脚方向配置（置输入模式）
- * input_fio_base_ptr=0x2009C000（FIO 池基址）
- * [8] = FIO0DIR（+0x20）；[0x18]=FIO1DIR（+0x60）
+ * input_fio_base=（FIO 池基址）
+ * [8] = FIO0DIR；[0x18]=FIO1DIR
  * 配置为输入：编码器六相、RUN/STOP、P1.16/P1.17、P0.9、P0.6 和 P0.2/P0.3。 */
 
 void input_gpio_init(void) {
@@ -37,8 +37,8 @@ void input_gpio0_init(void) {
   return;
 }
 
-/* 读 P0.2 状态到 状态槽（RUN/STOP 模式选择读取；该字节同时是
- * system_auth_enabled，上电为高即旁路开机认证，属原厂设计） */
+/* 读取 P0.2 状态并写入 input_p02_state；该输入同时用于 RUN/STOP 模式选择
+ * 和开机认证旁路判断。 */
 uint32_t input_read_p02(void) {
   if ((FIO0->PIN & 4) == 0) {
     input_p02_state = 0;
@@ -49,7 +49,7 @@ uint32_t input_read_p02(void) {
 }
 
 /* 引脚功能/方向配置（PINSEL+FIO DIR，详见 HARDWARE_VERIFICATION）
- * 地址映射固定地址0E988 = FIO 池基址 0x2009C000
+ * 地址映射固定地址0E988 = FIO 池基址
  * FIO0DIR(P0.20/21/22、P0.15..19、P0.7/8、P0.4/5)、FIO1/FIO2/FIO3/FIO4 方向
  * 局部：gpio_base = output_fio_base（FIO 池基址，gpio_base+off = +off 字节） */
 void board_pins_configure(void) {
@@ -122,8 +122,8 @@ void board_outputs_set_safe(void) {
 }
 
 /* GPIO2（1-Wire 认证总线）引脚方向/初值初始化。
- * FIO2DIR(+0x40)：P2.4/P2.3/P2.1 置输出，P2.2 清位 2 改为输入（0xfffffffb &= ~0x4）；
- * FIO2SET(+0x58)：P2.4/P2.3/P2.1 初值拉高。 */
+ * FIO2DIR：P2.4/P2.3/P2.1 置输出，P2.2 清位 2 改为输入；
+ * FIO2SET：P2.4/P2.3/P2.1 初值拉高。 */
 void gpio2_init(void) {
   fio_set_direction(FIO2, 0x10);   /* P2.4=输出 */
   fio_set_direction(FIO2, 0x08);   /* P2.3=输出 */
@@ -135,11 +135,13 @@ void gpio2_init(void) {
 }
 
 /* 通用 GPIO 置位/清零辅助函数。
- * 拆分为独立函数以保持与原固件分支调用形态一致的寄存器读改写序列。 */
+ * 独立函数封装寄存器读改写，保持引脚控制序列清晰且可复用。 */
+/* 置位 GPIO 输出引脚（读改写 SET 寄存器）。 */
 static void __attribute__((noinline)) gpio_output_set(LPC_FIO_TypeDef *port, uint32_t mask) {
   port->SET = port->SET | mask;
 }
 
+/* 清零 GPIO 输出引脚（读改写 CLR 寄存器）。 */
 static void __attribute__((noinline)) gpio_output_clear(LPC_FIO_TypeDef *port, uint32_t mask) {
   port->CLR = port->CLR | mask;
 }

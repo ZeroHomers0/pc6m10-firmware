@@ -7,12 +7,7 @@
 #include "drivers/lcd.h"
 #include "drivers/timer.h"
 
-/* TIMER1 ISR：LCD 12864 动态扫描
- * disp_scan(状态槽/状态槽/状态槽) 行计数（0..0xF0，每 0x28 行一组，
- * 共 4 个区域/页），按 mode_byte 与奇偶行控制 FIO1/FIO2 各 COM/SEG 位；
- * output_timer1_registers=TIMER1 基址，MR0 按 freq_hz('2'=0x488/'<'=0x261) 或 0x36 逐行
- * 局部：gpio_base1/gpio_base2 = FIO 池各区域基址（output_fio_base/00010454/00010640，字节偏移） */
-
+/* 按扫描行计数更新 LCD 的 COM/SEG 控制线状态。 */
 static void lcd_scan_update_rows(void) {
   if ((output_scan_counter != '\0') && ((uint8_t)output_scan_counter < 0x29)) {
     /* —— 区域 0（行 1..0x28）—— */
@@ -187,6 +182,7 @@ static void lcd_scan_update_rows(void) {
   }
 }
 
+/* TIMER1 中断：推进 LCD 扫描行计数并根据行位置重装 TIMER1 周期。 */
 void TIMER1_IRQHandler(void) {
   volatile uint8_t *scan_counter_ptr;
 

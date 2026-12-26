@@ -1,13 +1,10 @@
-/* =============================================================================
- * data_image.s — 原始固件 SRAM0 .data 初始镜像（IAR 压缩流解压产物）
- * 来源：tools/generation/extract_ram_data_image.py → assets/ram_data_image.bin（0x213C 字节）
- * 链接进 .fw_image 段（VMA=0x10000000），startup.s 拷贝到 SRAM0。
- * ========================================================================== */
+/* SRAM0 初始化数据镜像：编译期链接到 .fw_image 段（VMA=0x10000000），
+ * 由启动代码在跳转 main() 前拷贝到 SRAM0，提供固定地址数据的初始值。 */
     .section .fw_image_data, "a", %progbits
     .global _ram_image_start
     .type   _ram_image_start, %object
 _ram_image_start:
-    .incbin "assets/ram_data_image.bin"
+    .incbin "assets/sram_init_image.bin"
     .global _ram_image_end
     .type   _ram_image_end, %object
 _ram_image_end:

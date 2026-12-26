@@ -11,22 +11,7 @@
 #include "protocol/modbus.h"
 #include "app/parameters.h"
 
-/* =============================================================================
- * modbus_process_frame
- * 流程（对照 evidence/reverse/disassembly/08_modbus_dispatch_asm.txt）：
- * 1) 帧态门控：状态==1 → 只清计数返回；==5 → 继续；否则返回
- * 2) 从站地址匹配：帧[0]==本站地址？不匹配 → modbus_error_indicator_clear_register P4.29 + 清状态
- * + IER + 返回 3) 功能码分发：非 0x03/0x06/0x10 → 异常响应 [地址,func+0x80,0x01]（原厂 adds，>=0x80
- * 回绕） 4) CRC 校验：crc16_compute(帧, len-2) vs 帧末两字节；不匹配 → 异常 [..,0x04] 5) 0x06
- * 写单：值=帧[4..5] → 值缓存 → 53 分支 6) 0x10 写多：modbus_write_registers 循环 → 响应
- * [地址,0x10,0x10,起始reg,数量,CRC16] 7) 0x03 读：modbus_read_register 循环 → 响应
- * [地址,0x03,字节数,数据..,CRC16] 8) 兜底帧尾：modbus_error_indicator_clear_register P4.29 + 清状态
- * + UART3 IER 入口参数 arg：保留未用（主循环调用传 0；帧数据全部读自全局 SRAM，见 #define
- * 数据指针）。
- * ========================================================================== */
-
-/* 按原固件 重装当前 PID 组的两个活动增益。 */
-
+/* 根据当前 PID 曲线组重新加载两个活动增益参数。 */
 static void reload_active_pid_gains(void) {
   if (parameter_pid_profile == 1) {
     parameter_active_gain_a = parameter_profile1_gain_a;
@@ -46,6 +31,8 @@ static void reload_active_pid_gains(void) {
   }
 }
 
+/* Modbus RTU 帧处理主函数：检查帧状态与从站地址，校验 CRC，并分发 0x03/0x06/0x10 功能码及异常应答。
+ */
 void modbus_process_frame(int arg) {
   volatile uint8_t *const frame_state = &modbus_frame_state;
   volatile uint8_t *const frame_length = &modbus_frame_length;
@@ -78,9 +65,6 @@ void modbus_process_frame(int arg) {
     return;
   }
 
-  /* 3) 功能码分发（非法功能码）
-   * 原固件 为 `adds r0,#0x80`（加法，非 ORR）：func>=0x80 时结果按 8 位截断回绕
-   * （0x83→0x03、0xFF→0x7F）。0xB752 的 CRC 异常帧同样是加法。 */
   if (rx_frame[1] != 0x03 && rx_frame[1] != 0x06 && rx_frame[1] != 0x10) {
     tx_frame[0] = *slave_address;
     tx_frame[1] = (uint8_t)(rx_frame[1] + 0x80);
@@ -95,8 +79,7 @@ void modbus_process_frame(int arg) {
   /* 4) CRC 校验（帧末两字节 vs 计算值） */
   write_value = (uint32_t)*frame_length;
   frame_crc = crc16_compute((uint8_t *)rx_frame, write_value - 2);
-  /* 原固件：保留入帧CRC工作槽及按帧长索引的副本。
-   * 原机先比较高字节，再比较低字节；应答CRC不覆盖这个入帧缓存。 */
+
   modbus_input_crc_cache = frame_crc;
   modbus_input_crc_copy[write_value - 1] = (uint8_t)(frame_crc >> 8);
   modbus_input_crc_copy[write_value - 2] = (uint8_t)frame_crc;
@@ -114,175 +97,174 @@ void modbus_process_frame(int arg) {
 
   /* ================= 5) 0x06 写单寄存器（53 分支） ================= */
   if (rx_frame[1] == 0x06) {
-    /* 原固件 的 53 个分支各自重查 frame[2]==0x10，任一不符即落 0xE16A → [地址,0x86,0x02] */
+
     if (rx_frame[2] != 0x10) {
       goto invalid_register_address;
     }
-    /* 原机仅在命中对应单写块后写状态槽；不存在的寄存器不改缓存。 */
+
     if (!((rx_frame[3] >= 0x01 && rx_frame[3] <= 0x1d) ||
           (rx_frame[3] >= 0x21 && rx_frame[3] <= 0x28) ||
           (rx_frame[3] >= 0x2f && rx_frame[3] <= 0x3e))) {
       goto invalid_register_address;
     }
-    write_value = ((uint32_t)rx_frame[4] << 8) |
-                  (uint32_t)rx_frame[5]; /* 原固件: rx_frame[4]<<8|rx_frame[5] 大端 */
+    write_value = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
     *write_value_cache = write_value;
     switch (rx_frame[3]) {
-    case 0x01: /* 0x1001 控制方式（uint8_t 参数，值<3） */
+    case 0x01: /* 控制方式（uint8_t 参数，值<3） */
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_control_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x02: /* 0x1002 值 10..6000 → word 状态槽 */
+    case 0x02:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_voltage_range = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x03: /* 0x1003 → word 状态槽 */
+    case 0x03:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_current_range = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x04: /* 0x1004 → word 状态槽 */
+    case 0x04:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_transformer_ratio = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x05: /* 0x1005 → word 状态槽 */
+    case 0x05:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_voltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x06: /* 0x1006 → word 状态槽 */
+    case 0x06:
       if (write_value > 6000 || write_value <= 9) {
         goto invalid_register_value;
       }
       parameter_current_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x07: /* 0x1007 uint8_t 值<201 → 状态槽 */
+    case 0x07:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_soft_start_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x08: /* 0x1008 uint8_t 值<201 → 状态槽 */
+    case 0x08:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_soft_stop_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x09: /* 0x1009 word 值<181 → 状态槽 */
+    case 0x09:
       if (write_value >= 181) {
         goto invalid_register_value;
       }
       parameter_phase_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0A: /* 0x100A uint8_t 40..160 → 状态槽 */
+    case 0x0A:
       if (write_value >= 161 || write_value <= 39) {
         goto invalid_register_value;
       }
       parameter_master_slave_offset = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0B: /* 0x100B uint8_t 值<3 → 状态槽 */
+    case 0x0B:
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_control_method = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0C: /* 0x100C uint8_t 值<2 → 状态槽 */
+    case 0x0C:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_start_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0D: /* 0x100D word 值<6001 → 状态槽 */
+    case 0x0D:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_overvoltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0E: /* 0x100E uint8_t 值<201 → 状态槽 */
+    case 0x0E:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_overvoltage_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x0F: /* 0x100F word 值<6001 → 状态槽 */
+    case 0x0F:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_undervoltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x10: /* 0x1010 uint8_t 值<201 → 状态槽 */
+    case 0x10:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_undervoltage_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x11: /* 0x1011 word 值<6001 → 状态槽 */
+    case 0x11:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_if_overload_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x12: /* 0x1012 uint8_t 值<201 → 状态槽 */
+    case 0x12:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_if_overload_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x13: /* 0x1013 word 值<6001 → 状态槽 */
+    case 0x13:
       if (write_value >= 6001) {
         goto invalid_register_value;
       }
       parameter_ct_overload_limit = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x14: /* 0x1014 uint8_t 值<201 → 状态槽 */
+    case 0x14:
       if (write_value >= 201) {
         goto invalid_register_value;
       }
       parameter_ct_overload_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x15: /* 0x1015 uint8_t 值<2 → 状态槽 */
+    case 0x15:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_phase_loss_enable = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x16: /* 0x1016 uint8_t 值<61 → 状态槽 */
+    case 0x16:
       if (write_value >= 61) {
         goto invalid_register_value;
       }
       parameter_phase_balance = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x17: /* 0x1017 控制方式（1..4）+ 对应增益组复制到活动槽 */
+    case 0x17: /* 控制方式（1..4）+ 对应增益组复制到活动槽 */
       if (write_value >= 5 || write_value == 0) {
         goto invalid_register_value;
       }
@@ -290,7 +272,7 @@ void modbus_process_frame(int arg) {
       reload_active_pid_gains();
       parameters_sync_to_eeprom();
       break;
-    case 0x18: /* 0x1018 第4组增益1（1..128）；重装当前组两个活动增益 */
+    case 0x18: /* 第4组增益1（1..128）；重装当前组两个活动增益 */
       if (write_value >= 129 || write_value == 0) {
         goto invalid_register_value;
       }
@@ -298,7 +280,7 @@ void modbus_process_frame(int arg) {
       reload_active_pid_gains();
       parameters_sync_to_eeprom();
       break;
-    case 0x19: /* 0x1019 第4组增益2（1..128）；重装当前组两个活动增益 */
+    case 0x19: /* 第4组增益2（1..128）；重装当前组两个活动增益 */
       if (write_value >= 129 || write_value == 0) {
         goto invalid_register_value;
       }
@@ -306,186 +288,186 @@ void modbus_process_frame(int arg) {
       reload_active_pid_gains();
       parameters_sync_to_eeprom();
       break;
-    case 0x1A: /* 0x101A uint8_t 2..199 → 状态槽（cmp 0xc8;bcs 上限 0xC8） */
+    case 0x1A:
       if (write_value >= 200 || write_value <= 1) {
         goto invalid_register_value;
       }
       parameter_phase_calib = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x1B: /* 0x101B word 3500..4500 → 状态槽 */
+    case 0x1B:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_a = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x1C: /* 0x101C word 3500..4500 → 状态槽 */
+    case 0x1C:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_b = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x1D: /* 0x101D word 3500..4500 → 状态槽 */
+    case 0x1D:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_c = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x21: /* 0x1021 仅允许写 0 → word 状态槽 */
+    case 0x21:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_current_minute = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x22: /* 0x1022 仅允许写 0 → word 状态槽 */
+    case 0x22:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_current_hour = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x23: /* 0x1023 仅允许写 0 → word 状态槽 */
+    case 0x23:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_total_minute = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x24: /* 0x1024 仅允许写 0 → word 状态槽 */
+    case 0x24:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       runtime_total_hour = 0;
       parameters_sync_to_eeprom();
       break;
-    case 0x25: /* 0x1025 特殊：仅允许写 0 → word 状态槽（无 param_sync） */
+    case 0x25:
       if (write_value != 0) {
         goto invalid_register_value;
       }
       output_fault_flags = 0;
       break;
-    case 0x26: /* 0x1026 特殊：仅允许写 0 → i2c_write_reg(0,5/6)（无 param_sync） */
+    case 0x26: /* 特殊：仅允许写 0 → i2c_write_reg(0,5/6)（无 param_sync） */
       if (write_value != 0) {
         goto invalid_register_value;
       }
-      break;   /* 原固件：先发送应答，再清 EEPROM，最后等待看门狗。 */
-    case 0x27: /* 0x1027 uint8_t 值<2 → 状态槽 */
+      break;
+    case 0x27:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       run_stop_state = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x28: /* 0x1028 word 0..1000 → 状态槽 */
+    case 0x28:
       if (write_value > 1000) {
         goto invalid_register_value;
       }
       frequency_reference = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x2F: /* 0x102F 从站地址（1..247）→ uint8_t 状态槽（即本站地址） */
+    case 0x2F:
       if (write_value >= 248 || write_value == 0) {
         goto invalid_register_value;
       }
       *slave_address = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x30: /* 0x1030 word 值<8 → 状态槽 */
+    case 0x30:
       if (write_value >= 8) {
         goto invalid_register_value;
       }
       communication_baud_index = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x31: /* 0x1031 uint8_t 值<4 → 状态槽 */
+    case 0x31:
       if (write_value >= 4) {
         goto invalid_register_value;
       }
       communication_frame_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x32: /* 0x1032 uint8_t 值<2 → 状态槽 */
+    case 0x32:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       communication_detection = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x33: /* 0x1033 word 3500..4500 → 状态槽（同 0x101B 槽） */
+    case 0x33:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_a = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x34: /* 0x1034 → 状态槽 */
+    case 0x34:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_b = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x35: /* 0x1035 → 状态槽 */
+    case 0x35:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_current_calibration_c = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x36: /* 0x1036 → 状态槽 */
+    case 0x36:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_field_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x37: /* 0x1037 → 状态槽 */
+    case 0x37:
       if (write_value >= 4501 || write_value <= 3499) {
         goto invalid_register_value;
       }
       parameter_voltage_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x38: /* 0x1038 uint8_t 值<3 → 状态槽 */
+    case 0x38:
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_emergency_stop = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x39: /* 0x1039 uint8_t 值<3 → 状态槽 */
+    case 0x39:
       if (write_value >= 3) {
         goto invalid_register_value;
       }
       parameter_auxiliary_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3A: /* 0x103A uint8_t 值<2 → 状态槽 */
+    case 0x3A:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_feedback_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3B: /* 0x103B uint8_t 值<2 → 状态槽 */
+    case 0x3B:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_input_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3C: /* 0x103C uint8_t 值<2 → 状态槽 */
+    case 0x3C:
       if (write_value >= 2) {
         goto invalid_register_value;
       }
       parameter_output_phase = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3D: /* 0x103D 远程使能：值<101；非 0 → bsp_gpio_p0_20_set(1)，0 → (0) */
+    case 0x3D: /* 远程使能：值<101；非 0 → bsp_gpio_p0_20_set(1)，0 → (0) */
       if (write_value >= 101) {
         goto invalid_register_value;
       }
@@ -497,7 +479,7 @@ void modbus_process_frame(int arg) {
       parameter_remote_enable = write_value;
       parameters_sync_to_eeprom();
       break;
-    case 0x3E: /* 0x103E word 值<181 → 状态槽 */
+    case 0x3E:
       if (write_value >= 181) {
         goto invalid_register_value;
       }
@@ -505,7 +487,7 @@ void modbus_process_frame(int arg) {
       parameters_sync_to_eeprom();
       break;
     default:
-      goto invalid_register_address; /* 原固件：未匹配寄存器 → [地址,0x86,0x02] */
+      goto invalid_register_address;
     }
     /* 正常写响应：[地址,0x06,0x10,register_address,val_hi,val_lo,CRC16] */
     tx_frame[0] = *slave_address;
@@ -524,7 +506,7 @@ void modbus_process_frame(int arg) {
     }
     if (rx_frame[3] == 0x25 || rx_frame[3] == 0x26) {
       for (;;) {
-      } /* 原固件：停止喂狗，等待复位。 */
+      }
     }
     return;
 
@@ -551,7 +533,7 @@ void modbus_process_frame(int arg) {
 
   /* ================= 6) 0x10 写多寄存器 ================= */
   if (rx_frame[1] == 0x10) {
-    if (rx_frame[2] != 0x10) { /* 原固件：非法地址 → [地址,0x90,0x02] */
+    if (rx_frame[2] != 0x10) {
       tx_frame[0] = *slave_address;
       tx_frame[1] = 0x90;
       tx_frame[2] = 0x02;
@@ -562,7 +544,7 @@ void modbus_process_frame(int arg) {
       return;
     }
     register_address = (uint32_t)rx_frame[3];
-    modbus_start_register = register_address; /* 原0xE1B4 */
+    modbus_start_register = register_address;
     modbus_register_index = register_address - 1;
     if (register_address == 0 || register_address > 0x3E) {
       tx_frame[0] = *slave_address;
@@ -575,9 +557,9 @@ void modbus_process_frame(int arg) {
       return;
     }
     register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
-    modbus_transfer_count = register_count; /* 原0xE20E，地址有效后才写数量 */
+    modbus_transfer_count = register_count; /* 地址有效后记录请求数量。 */
     if (register_count != 0 && register_count <= 0x3E) {
-      modbus_data_length = rx_frame[6]; /* 原0xE258，数量有效后才写字节数 */
+      modbus_data_length = rx_frame[6]; /* 数量有效后记录数据字节数。 */
     }
     if (register_count == 0 || register_count > 0x3E ||
         modbus_data_length != (register_count << 1)) {
@@ -593,8 +575,7 @@ void modbus_process_frame(int arg) {
     modbus_data_offset = 0;
     while (modbus_data_offset < modbus_transfer_count) {
       index = modbus_data_offset;
-      write_value = ((uint32_t)rx_frame[7 + index * 2] << 8) |
-                    (uint32_t)rx_frame[8 + index * 2]; /* 原固件 大端 */
+      write_value = ((uint32_t)rx_frame[7 + index * 2] << 8) | (uint32_t)rx_frame[8 + index * 2];
       modbus_register_value = write_value;
       modbus_write_registers((uint32_t *)&modbus_register_value, modbus_register_index);
       modbus_data_offset = modbus_data_offset + 1;
@@ -616,7 +597,7 @@ void modbus_process_frame(int arg) {
 
   /* ================= 7) 0x03 读保持寄存器 ================= */
   if (rx_frame[1] == 0x03) {
-    if (rx_frame[2] != 0x10) { /* 原固件：非法地址 → [地址,0x83,0x02] */
+    if (rx_frame[2] != 0x10) {
       tx_frame[0] = *slave_address;
       tx_frame[1] = 0x83;
       tx_frame[2] = 0x02;
@@ -627,7 +608,7 @@ void modbus_process_frame(int arg) {
       return;
     }
     register_address = (uint32_t)rx_frame[3];
-    modbus_start_register = register_address; /* 原0xE3BA/0xE3C4 */
+    modbus_start_register = register_address; /* 更新寄存器起始地址。 */
     modbus_register_index = register_address - 1;
     if (register_address == 0 || register_address > 0x3F) {
       tx_frame[0] = *slave_address;
@@ -640,7 +621,7 @@ void modbus_process_frame(int arg) {
       return;
     }
     register_count = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
-    modbus_request_count = register_count; /* 原0xE414/0xE41E/0xE42C */
+    modbus_request_count = register_count; /* 更新寄存器请求数量。 */
     modbus_data_length = register_count << 1;
     modbus_transfer_count = modbus_register_index + register_count;
     if (register_count == 0 || modbus_transfer_count > 0x3F) {
@@ -656,22 +637,18 @@ void modbus_process_frame(int arg) {
     tx_frame[0] = *slave_address;
     tx_frame[1] = 0x03;
     tx_frame[2] = (uint8_t)(register_count << 1);
-    /* 原固件：循环条件是「tx 字节偏移(状态槽) < 2*count+3」且偏移
-     * 步长 2，故实际迭代 count+2 次（多读 2 个寄存器，数据被随后的 CRC 覆盖，仅残留
-     * 状态槽 末值 = start+count+1 与多余两次 modbus_read_register 调用）。
-     * 寄存器号从 start-1 起、每次读后 +1（0xE4CA），故最后一次读的是 start+count。 */
+
     modbus_data_length = modbus_data_length + 3;
     modbus_data_offset = 0;
     while (modbus_data_offset < modbus_data_length) {
       index = modbus_data_offset;
-      /* modbus_read_register 把数据写入 *out_val(状态槽)，返回值恒为 0。
-       * 原机码 bl 后用 ldrh r0,[rx] 回读 *out_val 取数据，不用返回值。 */
+
       modbus_read_register((uint32_t *)&modbus_register_value, modbus_register_index);
       write_value = (uint32_t) * (uint16_t *)&modbus_register_value;
       tx_frame[3 + index] = (uint8_t)(write_value >> 8);
       tx_frame[4 + index] = (uint8_t)(write_value & 0xff);
       modbus_data_offset = modbus_data_offset + 2;
-      modbus_register_index = modbus_register_index + 1; /* 原固件：读后寄存器号自增 */
+      modbus_register_index = modbus_register_index + 1;
     }
     frame_crc = crc16_compute((uint8_t *)tx_frame, 3 + register_count * 2);
     tx_frame[3 + register_count * 2] = frame_crc & 0xff;
@@ -680,7 +657,7 @@ void modbus_process_frame(int arg) {
     return;
   }
 
-  /* 8) 兜底帧尾：结构不符（帧[2]!=0x10 等） */
+  /* 8) 兜底帧尾：结构不符 */
   fio_clear(FIO1, 0x20000000);
   *frame_state = 0;
   UART3->IER = UART3->IER | 1;

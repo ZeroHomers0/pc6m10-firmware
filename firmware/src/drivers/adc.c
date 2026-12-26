@@ -7,7 +7,7 @@
 
 /* ADC0 初始化：CLKDIV、PCLKSEL（ADC 时钟分频）、使能 ADC 电源
  * adc_clock_base=时钟/PCLKSEL 基址（+4 PCLK ADC=CCLK、+0xC 分频/CKLK 位）、
- * adc_scb_base=SCB 0x400FC000（+0xC4 PCONP 上电 bit12 ADC）、AD0CR 初值 0x00201820 */
+ * adc_scb_base=SCB 、AD0CR 初值 */
 
 void adc_init(void) {
   PIN_SELECT->PINSEL[1] = PIN_SELECT->PINSEL[1] & 0xffc03fff;
@@ -34,23 +34,19 @@ void adc0_start(void) {
 
 /* 等转换完成（GDR bit31 DONE）并返回 12 位结果（>>4）
  * 注意：AD0CR 是 uint32_t*，不能直接 +4（会按元素偏移 +16 字节读到 AD0DR0）。
- * 必须先转整数做字节偏移，才能读到 AD0GDR(0x40034004)。 */
+ * 必须先转整数做字节偏移，才能读到 AD0GDR。 */
 uint32_t adc0_wait_done(void) {
   do {
   } while ((ADC0->GDR & 0x80000000) == 0);
   return (ADC0->GDR & 0xffff) >> 4;
 }
 
-/* 逐通道扫描：每通道 5 点循环采样存原始数组，
- * 各通道在对应索引点（0..5 轮转）计算 5 点平均并做标定换算
- * 状态槽=通道轮转计数（0..5）；状态槽/4C/5C/70/A0/C0=各通道平均索引
- * （换算公式 状态槽=param4 互感器比，状态槽 等=ADC 标定除数）
- * 局部变量角色（还原分析寄存器复用，请注意跨段复用）：
- * value_ptr — 复用：采样段=AD0CR；平均段=中间换算值指针（状态槽/状态槽）
- * output_value_ptr — 标定输出值指针（状态槽/58/6C/94 等）
- * average_index_ptr — 通道平均索引计数器（状态槽/4C/5C/70/A0/C0）
- * sample_value — 复用：采样段=ADC 原始 12 位结果；平均段=5 点平均数组基址
- * raw_sample — ADC 原始结果（写入 32 位缓冲 ch3/ch4） */
+/* 逐通道扫描：每通道连续采样 5 点存入原始数据数组，按通道轮转顺序
+ * 计算 5 点平均，并结合互感器比与 ADC 标定除数换算为实际测量值。
+ * 局部指针在不同阶段复用：sampling 阶段 value 指向 AD0CR 控制寄存器，
+ * 平均阶段指向中间换算值；output_value 指向标定输出；average_index
+ * 指向通道平均索引；sample_value 保存原始采样值或平均数组基址；
+ * raw_sample 保存原始转换结果。 */
 void adc0_scan_channels(void) {
   volatile uint32_t *value_ptr;
   volatile uint8_t *average_index_ptr;
@@ -85,7 +81,7 @@ void adc0_scan_channels(void) {
   adc0_start();
   sample_value = adc0_wait_done();
   adc_samples_current_c_ptr[adc_scan_channel] = sample_value;
-  /* —— ch5（SEL=0x20，Ug 给定）—— */
+  /* —— ch5—— */
   value_ptr = &adc_control_base;
   adc_control_base = adc_control_base & 0xffffffc0;
   *value_ptr = *value_ptr | 0x20;
@@ -99,7 +95,7 @@ void adc0_scan_channels(void) {
   adc0_start();
   raw_sample = adc0_wait_done();
   *(volatile uint32_t *)(adc_samples_field_ptr + (uint32_t)adc_scan_channel * 4) = raw_sample;
-  /* —— ch4（SEL=0x10，Uf）—— */
+  /* —— ch4—— */
   value_ptr = &adc_control_base;
   adc_control_base = adc_control_base & 0xffffffc0;
   *value_ptr = *value_ptr | 0x10;
@@ -224,7 +220,7 @@ void adc0_scan_channels(void) {
       adc_gain_b_output = (parameter_current_range * adc_output_reference_raw) / 0xf78;
     }
   }
-  /* —— ch3 平均（→ reg44 IF；仅当 状态槽==4）—— */
+
   average_index_ptr = &adc_field_average_index;
   if (adc_field_mode == '\x04') {
     adc_field_average_index = adc_field_average_index + 1;
@@ -249,7 +245,7 @@ void adc0_scan_channels(void) {
       adc_field_output = 0;
     }
   }
-  /* —— ch4 平均（→ reg45 Uf；仅当 状态槽==5）—— */
+
   average_index_ptr = &adc_voltage_average_index;
   if (adc_field_mode == '\x05') {
     adc_voltage_average_index = adc_voltage_average_index + 1;

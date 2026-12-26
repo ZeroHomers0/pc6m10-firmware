@@ -5,13 +5,6 @@
 #include "memory/firmware_memory_map.h"
 #include "protocol/modbus.h"
 
-/* Modbus 读保持寄存器（reg_addr=寄存器号 & 0xFFF）
- * 状态槽=寄存器号、状态槽=控制方式组选择(1..4)，
- * 组基址：组1→状态槽/状态槽、组2→状态槽/状态槽、
- * 组3→状态槽/状态槽、组4→状态槽/状态槽；
- * reg 0x00-0x3E 用 tbb 跳表（原 0x00B09A 起 63 项字节表）分派到 63 个代码块，
- * 每块写自己的目标地址（0x1A-0x1F/0x24-0x25 等保留项恒写 0） */
-
 enum { MODBUS_READ_REGISTER_COUNT = 0x3F, MODBUS_WRITE_REGISTER_COUNT = 0x3E };
 
 typedef struct {
@@ -94,6 +87,7 @@ static const modbus_register_desc_t modbus_read_register_table[MODBUS_READ_REGIS
     [0x3D] = {&parameter_start_phase, PARAMETER_STORAGE_WORD},
     [0x3E] = {&output_divisor, PARAMETER_STORAGE_WORD}};
 
+/* 按描述符记录的存储宽度读取寄存器值。 */
 static uint32_t modbus_read_descriptor_value(const modbus_register_desc_t *descriptor) {
   if (descriptor->storage_width == PARAMETER_STORAGE_BYTE) {
     return *(volatile uint8_t *)descriptor->address;
@@ -101,6 +95,7 @@ static uint32_t modbus_read_descriptor_value(const modbus_register_desc_t *descr
   return *(volatile uint32_t *)descriptor->address;
 }
 
+/* 读取一个保持寄存器：根据控制方式组刷新活动增益，再按寄存器表返回对应值。 */
 uint32_t modbus_read_register(uint32_t *out_val, uint32_t reg_addr) {
   uint32_t register_index = reg_addr & 0xFFF;
   uint32_t profile_index;
@@ -114,7 +109,7 @@ uint32_t modbus_read_register(uint32_t *out_val, uint32_t reg_addr) {
   }
 
   if ((uint8_t)register_index < MODBUS_READ_REGISTER_COUNT) {
-    /*原固件 `ldrb r4,[状态槽]`：原机按低 8 位查表，此处同样截断后再索引 */
+    /* 寄存器号按低 8 位截断后再查表，避免高位影响映射索引。 */
     const modbus_register_desc_t *descriptor = &modbus_read_register_table[(uint8_t)register_index];
     if (descriptor->address == 0) {
       *out_val = 0;
@@ -125,9 +120,6 @@ uint32_t modbus_read_register(uint32_t *out_val, uint32_t reg_addr) {
   return 0;
 }
 
-/* Modbus 写保持寄存器（src_val=数据指针、reg_addr=寄存器号）
- * 状态槽=寄存器号；0x1A-0x1F/0x24-0x25/0x28-0x2D 映射到 状态槽（保留/汇总区），
- * 0x2E-0x3D 十六项用 trampoline（0xB984..0xB9C4）各写自己的目标地址 */
 static const modbus_register_desc_t modbus_write_register_table[MODBUS_WRITE_REGISTER_COUNT] = {
     /* 参数区 0x00-0x19 */
     [0x00] = {&parameter_control_mode, PARAMETER_STORAGE_BYTE},
@@ -156,7 +148,7 @@ static const modbus_register_desc_t modbus_write_register_table[MODBUS_WRITE_REG
     [0x17] = {&parameter_profile4_gain_a, PARAMETER_STORAGE_BYTE},
     [0x18] = {&parameter_profile4_gain_b, PARAMETER_STORAGE_BYTE},
     [0x19] = {&parameter_phase_calib, PARAMETER_STORAGE_BYTE},
-    /* 协议保留/运行区：保留写入目标以匹配原固件行为 */
+    /* 协议保留/运行区：写入统一落到临时工作槽。 */
     [0x1A] = {&modbus_write_scratch, PARAMETER_STORAGE_WORD},
     [0x1B] = {&modbus_write_scratch, PARAMETER_STORAGE_WORD},
     [0x1C] = {&modbus_write_scratch, PARAMETER_STORAGE_WORD},
@@ -195,6 +187,7 @@ static const modbus_register_desc_t modbus_write_register_table[MODBUS_WRITE_REG
     [0x3C] = {&parameter_remote_enable, PARAMETER_STORAGE_WORD},
     [0x3D] = {&parameter_start_phase, PARAMETER_STORAGE_WORD}};
 
+/* 按描述符存储宽度把源值写入目标寄存器参数。 */
 static void modbus_write_descriptor(const modbus_register_desc_t *descriptor,
                                     const uint32_t *source_value) {
   if (descriptor->storage_width == PARAMETER_STORAGE_BYTE) {
@@ -209,7 +202,7 @@ uint32_t modbus_write_registers(uint32_t *src_val, uint32_t reg_addr) {
 
   modbus_register_index = register_index;
   if ((uint8_t)register_index < MODBUS_WRITE_REGISTER_COUNT) {
-    /*原固件 `ldrb r4,[状态槽]`：原机按低 8 位查表，此处同样截断后再索引 */
+    /* 寄存器号按低 8 位截断后再查表，避免高位影响映射索引。 */
     const modbus_register_desc_t *descriptor =
         &modbus_write_register_table[(uint8_t)register_index];
     modbus_write_descriptor(descriptor, src_val);

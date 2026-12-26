@@ -6,6 +6,7 @@
 #include "bsp/lpc1765_regs.h"
 #include "drivers/uart3.h"
 
+/* 根据波特率索引返回 UART3 分频系数，非法索引返回 0。 */
 static uint32_t uart3_baud_factor(uint32_t baud_index) {
   switch (baud_index) {
   case 0:
@@ -47,10 +48,7 @@ static void uart3_write_baud_divisor(uint32_t divisor) {
   UART3->DLL = (uint8_t)divisor;
 }
 
-/* UART3 初始化：波特率重算 + 8 数据位 + 使能 TX/RX
- * 状态槽=帧格式(0=8N1 / 1=8O1 / 2=8E1 / 3=8N1；LCR 依次 0x87/0x8B/0x9B/0x83，
- * 低两位恒为 11 即恒 8 数据位，差别只在 bit3/bit4 的校验位，均含 DLAB)；
- * 状态槽=波特率索引(0..7)→查表 状态槽 得系数，分频=PCLK/(波特率×系数/1000) */
+/* 初始化 UART3：配置引脚、时钟、帧格式、波特率分频、FIFO 和收发中断。 */
 void uart3_init(uint32_t divisor) {
   fio_set_direction(FIO1, 0x20000000);
   fio_clear(FIO1, 0x20000000);
@@ -90,8 +88,6 @@ void uart3_init(uint32_t divisor) {
   return;
 }
 
-/* UART3 发送 1 字节（U3THR 写 + 等 THRE 位）
- * 状态槽=发送状态、状态槽=发送长度、状态槽=发送缓冲 */
 void uart3_tx_byte(uint8_t tx_byte) {
   fio_set(FIO1, 0x20000000);
   uart3_tx_state = 6;
@@ -103,10 +99,6 @@ void uart3_tx_byte(uint8_t tx_byte) {
   return;
 }
 
-/* 接收超时监控（主循环每 tick 调）：
- * 状态槽=接收进行标志、状态槽=接收空闲计数（>0x7530 置 状态槽|0x8000 帧超时）、
- * 状态槽=全局 tick 计数（>300 重新 uart3_init 防锁死）、
- * 状态槽=1 发送中：计数(状态槽)>10 → 状态=5、关 THRE 中断 */
 void uart3_rx_timeout_monitor(void) {
   volatile uint32_t *rx_gap_cnt;
   volatile uint32_t *tick_cnt;
@@ -136,10 +128,7 @@ void uart3_rx_timeout_monitor(void) {
   return;
 }
 
-/* UART3 中断：IIR 判因
- * 因=4（RX 数据可用）→ 子例程 0xAED0（接收组帧，未识别为函数，逐字节存入
- * 状态槽 索引 + 状态槽 缓冲，并置 状态槽=1 接收进行；长度满/收完置标志）
- * 因=2（THRE）→ 从 状态槽 缓冲取下一字节发送，发完关 THRE 中断 */
+/* UART3 中断处理：接收字节入帧，发送缓冲区按 THRE 中断逐字节输出。 */
 void UART3_IRQHandler(void) {
   volatile uint8_t *tx_index;
   uint32_t iir_cause;

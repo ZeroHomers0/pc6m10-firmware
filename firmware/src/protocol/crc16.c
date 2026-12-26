@@ -7,14 +7,9 @@
 extern const uint8_t crc16_low_result_table[256];
 extern const uint8_t crc16_high_result_table[256];
 
-/* Modbus CRC16（查表，初值 0xFFFF，低位在前）
- * 状态：crc_hi=高字节、crc_lo=低字节，tbl_idx = 数据字节 ^ crc_lo；
- * 查表内嵌 crc16_low_result_table/crc16_high_result_table（原 flash 0x11034/0x11134）。
- *
- * ※ 循环语义（A/B 差分 实证，非 len-1！）：原码 0xAF84
- * `movs r0,r4`(查 Z) → `sub.w r6,r4,#1`(**无 S 后缀，不置位**) → `uxtb r4,r6`(后减)。
- * bne 用的 Z 来自 movs 测试【减前】计数器 —— 故 while(计数器!=0) 精确执行 len 次，
- * 处理全部 len 字节（标准 Modbus CRC）。旧读法把 sub.w 当置位 → 误判成 len-1，为本人 bug。 */
+/* Modbus CRC16（查表法，初值 0xFFFF，低字节先发送）：
+ * 每处理一个字节，用 (data ^ crc_lo) 查表更新低/高字节；
+ * 循环处理全部 length 个字节，返回值高字节在前的 16 位 CRC。 */
 uint16_t crc16_compute(uint8_t *data, uint16_t len) {
   uint8_t tbl_idx;
   uint8_t crc_lo;

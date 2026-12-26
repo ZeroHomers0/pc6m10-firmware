@@ -6,9 +6,7 @@
 #include "app/parameters.h"
 #include "app/auth.h"
 
-/* 认证超时窗口设置：把 50000（一个较大计数值）写入 状态槽，
- * 用作认证步骤/看门狗的判定窗口（本次挑战允许的等待时长）。 */
-
+/* 设置认证与等待流程的超时计数值。 */
 void auth_set_timeout(void) {
   auth_timeout_counter = 50000;
   return;
@@ -55,8 +53,7 @@ void auth_challenge(void) {
     }
     if (bit_index == 8) {
       /* 挑战组 B（bit8-15）：3 个板上参数求和 +0xc；期望应答低位 exp_resp_lo */
-      /* 原固件：`ldr r7,=状态槽; ldrb r7,[r7]` —— 只取低字节，
-       * 源码此处必须按 uint8_t 读（firmware/README.md #A1 记录过同一修复）。 */
+      /* 只读取协议/参数槽的低字节进行比较，避免高位影响判断。 */
       challenge_byte = (uint32_t) * (volatile uint8_t *)&parameter_current_limit +
                        (uint32_t)parameter_master_slave_offset + parameter_phase_limit + 0xc;
       exp_resp_lo =
@@ -75,7 +72,7 @@ void auth_challenge(void) {
     FIO2->CLR = FIO2->CLR | 8;                                       /* FIO2CLR P2.3=时钟拉低 */
     for (delay_counter = 0; delay_counter < 1000; delay_counter++) { /* 时钟低延时 */
     }
-    /* 原固件：前8拍也读PIN，返回位不参与最终16位应答。 */
+    /* 前 8 个时钟周期同样采样引脚，但丢弃该位，只保留后 16 位应答。 */
     if (bit_index < 8) {
       (void)FIO2->PIN;
     }
@@ -99,11 +96,7 @@ void auth_challenge(void) {
   return;
 }
 
-/* 认证重试：仅当重试状态机 *auth_retry_state_ptr==1 时进入（开机认证未定）。
- * 每次 auth_challenge 后若成功（*auth_response_status_ptr==0）→ 状态=2、重试计数=10（跳过）；
- * 若重试计数达到 4 仍失败 → 状态=2（放弃认证，允许继续运行；防锁死）。
- * 每次迭代末尾 parameters_sync_to_eeprom 落盘参数。
- * 计数 *auth_retry_counter_ptr=状态槽（字节），pub：retry_counter_ptr。 */
+/* 认证重试状态机：按次数重新发起挑战，超过上限后结束重试。 */
 void auth_retry(void) {
   volatile uint8_t *retry_counter_ptr;
 

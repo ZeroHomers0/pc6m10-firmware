@@ -1,10 +1,7 @@
-/* 自动生成：tools/generation/generate_string_pool.py。请勿手工修改。
- * GBK 字符串表 blob + 簇表 + ui_string_resolve。
- * display_draw_string() 的字符串实参为原固件 Flash 地址；
- * ui_string_resolve() 将 Flash 地址映射到本 blob 内偏移。
- * 未命中（RAM/外设地址）原样返回。
- * 产品信息与菜单文字覆写表保持原固件显示地址，用于界面文案定制。
- * 见 STRING_OVERRIDES。 */
+/* 中文 GBK 显示字符串池与地址映射表。
+ * ui_gbk_blob 保存连续存储的 GBK 文本段，ui_gbk_clusters 记录段基址与偏移；
+ * ui_string_resolve() 将显示字符串地址解析为指向当前语言文本的指针，
+ * ui_text_overrides 保存界面中可定制的产品信息与菜单文案。 */
 #include <stdint.h>
 #include "common/types.h"
 #include "app/ui_strings.h"
@@ -118,9 +115,7 @@ static const ui_gbk_cluster_t ui_gbk_clusters[] = {
   {44060, 5, ui_gbk_blob + 2562},
 };
 
-/* 产品信息与菜单文字定制覆写（GBK 字节）。
- * 地址保持原固件 Flash 地址，ui_string_resolve() 前置查表返回定制串；
- * 原厂内容仍在字符串池 blob 中保留（未使用）。 */
+/* 界面定制文案覆写表（GBK 字节），按显示地址优先于默认字符串池返回。 */
 static const uint8_t ui_text_override_blob[] =
   "\x31\x31\xa6\xc1\x6d\x61\x78\xcf\xde\xd6\xc6\x3a\x20\x20\x20\xb6\xc8\x00" /* 11αmax限制:   度 */
   "\x20\xc4\xa3\xd1\xa1\x00" /*  模选 */

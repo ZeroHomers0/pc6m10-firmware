@@ -6,12 +6,10 @@
 
 /* ==================== 芯片时钟/电源初始化 ==================== */
 
-/* 系统初始化：使能主晶振 → PLL0/PLL1 → 外设时钟树
- * 时钟/电源寄存器块 0x400FC000（SCB 区，对照语义地址映射）：
- * 所有 PLL、PCLK 和 PCONP 寄存器均通过 firmware_memory_map.h 的语义化地址访问。
- * 开头 SCS=0x20（OSCEN）并轮询 OSCSTAT(bit6) 等主晶振起振（原固件）。
- * PLL 配置要点：改 PLLxCON 后须向 PLLxFEED 写 0xAA→0x55 序列锁存；随后
- * do{}while 轮询 PLLxSTAT 位直到锁相完成。pll_feed 即 PLL0FEED 寄存器指针。 */
+/* 系统初始化：使能主晶振 → 启动 PLL0/PLL1 → 配置外设时钟树。
+ * 时钟/电源寄存器通过 lpc1765_regs.h 的结构体访问。
+ * 开头置 SCS=0x20（OSCEN）并等待 OSCSTAT(bit6) 表示主晶振起振；
+ * 修改 PLLxCON 后需向 PLLxFEED 依次写 0xAA、0x55 锁存，并等待 PLLxSTAT 锁相完成。 */
 
 void SystemInit(void) {
   CLOCK_CONTROL->SYSTEM_CONTROL_AND_STATUS = 0x20;

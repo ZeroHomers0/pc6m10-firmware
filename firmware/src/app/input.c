@@ -6,6 +6,7 @@
 #include "bsp/lpc1765_regs.h"
 #include "app/input.h"
 
+/* 扫描编码器与 RUN/STOP 等面板输入，完成消抖、方向解码并生成按键事件码。 */
 uint8_t input_scan(void) {
   volatile uint32_t *scan_counter_ptr;
   volatile uint8_t *counter_ptr;
@@ -20,7 +21,7 @@ uint8_t input_scan(void) {
       ((FIO3->PIN & INPUT_ENCODER_B_FIO3_MASK) == 0)) {
     input_scan_counter = input_scan_counter + 1;
     if (*scan_counter_ptr == 0x19) {
-      /* 连续 0x19 拍后锁存旋转方向（A/B 相组合，1..6） */
+
       if ((((FIO1->PIN & INPUT_ENCODER_A_FIO1_MASK) == 0) &&
            ((FIO1->PIN & INPUT_ENCODER_B_FIO1_MASK) != 0)) &&
           (((FIO0->PIN & INPUT_ENCODER_A_FIO0_MASK) != 0 &&
@@ -147,11 +148,8 @@ uint8_t input_scan(void) {
   }
   return 0;
 }
-/* RUN/STOP 按钮扫描（P0.28/P0.27）
- * P0.28 低且 P0.27 高（RUN 按下，计数 0x32=50）→ 返回 7
- * P0.28 高且 P0.27 低（STOP 按下，计数 0x32）→ 返回 8
- * 双模式：状态槽==0 单次触发；!=0 保持模式（状态槽 锁存 7/8）
- * 状态槽 = FIO 池基址（0x2009C000） */
+
+/* 扫描 RUN/STOP 输入：支持单次触发与保持两种模式，返回端子启停事件。 */
 uint8_t input_scan_run_stop(void) {
   volatile uint8_t *counter_ptr;
   uint8_t event_code;
@@ -186,7 +184,7 @@ uint8_t input_scan_run_stop(void) {
     }
     event_code = 0;
   } else {
-    /* —— 保持模式：去抖后锁存到 状态槽 —— */
+
     if ((FIO0->PIN & INPUT_RUN_FIO0_MASK) == 0) {
       input_run_counter = input_run_counter + 1;
       if (0x31 < *counter_ptr) {

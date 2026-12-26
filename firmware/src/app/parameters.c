@@ -5,16 +5,7 @@
 #include "drivers/i2c.h"
 #include "app/parameters.h"
 
-/* 上电装载配置（main 启动序列第 11 步 parameters_load_config）
- * · 银行 A：reg5/6 任一 == 'U' 则整组从 EEPROM 读入 live；
- * 否则以 状态槽.. 默认值整组回写并置魔数 0x55
- * · 银行 B：reg7/8 任一 == 'f' 则整组读入；否则回写默认 + 置魔数 0x66
- * · shadow→live 拷贝 + 增益对选择
- * 局部（i2c_read_reg 逐字节读回）：
- * read_low / read_high —— 读回字节临时值；16 位参数各占一个 EEPROM 字节，
- * 拼合成 *(uint32_t*)parameter_address = (read_high<<8)|read_low；单字节参数仅用 read_low
- * dst_shadow —— 银行 B shadow→live 拷贝目的指针（状态槽） */
-
+/* 上电加载 EEPROM 中的双银行配置；魔数校验失败时写回默认参数并同步活动配置。 */
 void parameters_load_config(void) {
   volatile uint8_t *dst_shadow;
   uint8_t read_high;
@@ -346,7 +337,7 @@ void parameters_load_config(void) {
   parameter_access_status = eeprom_shadow_access_status;
   parameter_auth_status = eeprom_shadow_auth_status;
   parameter_state_code = eeprom_shadow_state_code;
-  /* —— 按控制方式选择活动增益对 → 状态槽(gain_a 电压量程)/状态槽(gain_b 电流量程) —— */
+
   if (parameter_pid_profile == '\x01') {
     parameter_active_gain_a = parameter_profile1_gain_a;
     parameter_active_gain_b = parameter_profile1_gain_b;
@@ -366,15 +357,6 @@ void parameters_load_config(void) {
   return;
 }
 
-/* 参数 live→EEPROM 同步（认证通过后 parameters_sync_to_eeprom 调用；
- * 主循环/菜单修改参数时也会触发）
- * 结构：对每个参数比对 live(状态槽..) 与 EEPROM 缓存副本(状态槽..)，
- * 不等则更新缓存并 i2c_write_reg 写回芯片（16 位参数分高低字节：
- * *reg >> 8 写高字节，低字节写下一寄存器 (char)*reg）。
- * 寄存器号序列（节选）：
- * 0x0A..0x1F 基本参数 | 0x20..0x3F | 0x5A..0x62 | 0x64..0x68 | 0x6E..0x72
- * | 0x97..0x9C | 0xBA..0xBF 保护参数 | 0xC9..0xD4 PID/通讯参数
- * 局部：shadow = 当前参数的 EEPROM 镜像指针（16 位参数为 *(int*)shadow） */
 static const eeprom_parameter_desc_t eeprom_parameter_table[] = {
     /* 基本参数 */
     {&parameter_control_mode, &eeprom_shadow_control_mode, 0x0A, PARAMETER_STORAGE_BYTE},
@@ -448,6 +430,7 @@ static const eeprom_parameter_desc_t eeprom_parameter_table[] = {
     {&parameter_auth_status, &eeprom_shadow_auth_status, 0xBC, PARAMETER_STORAGE_WORD},
     {&parameter_state_code, &eeprom_shadow_state_code, 0xBE, PARAMETER_STORAGE_WORD}};
 
+/* 按参数存储宽度从指定地址读取当前值。 */
 static uint32_t eeprom_parameter_read(volatile void *address,
                                       parameter_storage_width_t storage_width) {
   if (storage_width == PARAMETER_STORAGE_BYTE) {
@@ -456,6 +439,7 @@ static uint32_t eeprom_parameter_read(volatile void *address,
   return *(volatile uint32_t *)address;
 }
 
+/* 按参数存储宽度向指定地址写入值。 */
 static void eeprom_parameter_write(volatile void *address, parameter_storage_width_t storage_width,
                                    uint32_t value) {
   if (storage_width == PARAMETER_STORAGE_BYTE) {
@@ -465,6 +449,7 @@ static void eeprom_parameter_write(volatile void *address, parameter_storage_wid
   }
 }
 
+/* 比较参数当前值与 EEPROM 镜像，不同则更新镜像并按字节写回 EEPROM。 */
 static void eeprom_sync_parameter(const eeprom_parameter_desc_t *descriptor) {
   uint32_t live_value = eeprom_parameter_read(descriptor->live_address, descriptor->storage_width);
   uint32_t shadow_value =
@@ -483,6 +468,7 @@ static void eeprom_sync_parameter(const eeprom_parameter_desc_t *descriptor) {
   }
 }
 
+/* 遍历参数描述表，把所有变化的活动参数同步到 EEPROM。 */
 void parameters_sync_to_eeprom(void) {
   uint32_t descriptor_index;
   uint32_t descriptor_count = sizeof(eeprom_parameter_table) / sizeof(eeprom_parameter_table[0]);

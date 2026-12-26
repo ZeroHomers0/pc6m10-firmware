@@ -1,14 +1,12 @@
 /* =============================================================================
  * lpc1765.ld — LPC1765 链接脚本（firmware/lpc1765.ld）
  *
- * 三个内存区：
- *   FLASH : 0x0, 256K（代码 + 只读 + SRAM0 镜像的 LMA）
- *   SRAM0 : 0x10000000, 32K —— 原固件 SRAM0 使用区：
- *           0x10000000-0x1000213C 放 .data 初始镜像（fw_image，LMA 在 flash）
- *           0x1000213C-0x100029C8 为原 .bss 清零区（fw_bss）
- *           _estack=0x100029C8（原始复位向量栈顶）
- *   SRAM1 : 0x2007C000, 16K —— 本固件编译期全局和运行时辅助数据
- *           （与 SRAM0 的固定地址状态区物理分离）
+ * 内存布局：
+ *   FLASH : 0x0, 256K（向量表、代码、只读数据与 SRAM 镜像的加载地址）
+ *   SRAM0 : 0x10000000, 32K
+ *           0x10000000-0x1000213C 为初始化数据镜像（fw_image，运行时拷贝）
+ *           0x1000213C-0x100029C8 为固定地址状态与 .bss 区，栈顶 _estack=0x100029C8
+ *   SRAM1 : 0x2007C000, 16K（编译期全局变量与运行时辅助数据）
  * ========================================================================== */
 ENTRY(Reset_Handler)
 
@@ -36,7 +34,7 @@ SECTIONS
   /* ── LPC17xx 代码读保护（CRP）控制字：flash 偏移 0x2FC 的 32 位字 ──
    * 必须为 0xFFFFFFFF（无保护）。固定放在 0x2FC..0x2FF，让 .text 从 0x300
    * 开始，普通代码绕开该地址（否则 wd_feed 这类指令字节会被 Boot ROM 误读
-   * 为 CRP 值，启用非预期保护）。 */
+   * 为 CRP 值，启用非预期保护）。固定段布局可保证 0x2FC 始终为 CRP 字。 */
   .crp 0x2FC :
   {
     KEEP(*(.crp))
@@ -52,7 +50,7 @@ SECTIONS
     _etext = .;
   } > FLASH
 
-  /* ── 原始固件 SRAM0 .data 镜像：VMA 固定 0x10000000，LMA 在 flash ── */
+  /* SRAM0 初始化镜像：VMA 固定 0x10000000，LMA 在 Flash。 */
   . = 0x10000000;
   .fw_image :
   {
@@ -62,7 +60,7 @@ SECTIONS
   } > SRAM0 AT > FLASH
   _ram_image_lma_start = LOADADDR(.fw_image);
 
-  /* ── 原始 .bss 区：0x1000213C-0x100029C8 清零 ──
+  /* SRAM0 .bss 区：0x1000213C-0x100029C8，由启动代码清零。
    * 注意：段内 "." 赋值是相对段起点的偏移，故 . = 0x88C（=0x29C8-0x213C）；
    * 符号用 ABSOLUTE() 取绝对。 */
   . = ORIGIN(SRAM0) + 0x213C;
@@ -73,7 +71,7 @@ SECTIONS
     _ram_bss_end = ABSOLUTE(.);
   } > SRAM0
 
-  /* ── 本固件编译期全局（SRAM1），.data 带 LMA ── */
+  /* 编译期全局数据（SRAM1）。 */
   .data :
   {
     _sdata = .;

@@ -21,7 +21,7 @@
 #include "app/frequency_adjust.h"
 #include "app/language.h"
 
-/* 主循环中的保留节拍钩子；原固件此处为空操作。 */
+/* 主循环每拍调用前的保留钩子，当前为空操作。 */
 
 static void startup_idle_hook(void) {
   return;
@@ -60,7 +60,7 @@ void main(void) {
   eint1_init();
   eint2_init();
   eint3_init();
-  /* 传入 eint3_init 遗留的 r0=0x15，仅在波特率索引非法时作为分频 fallback。 */
+  /* 默认分频参数使用 eint3_init 返回后的 r0=0x15，仅在波特率索引非法时作为 fallback。 */
   uart3_init(0x15);
   delay_startup_settle();
   if ((system_auth_enabled == '\0') && (system_auth_retry_count < 3)) {

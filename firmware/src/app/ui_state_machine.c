@@ -15,11 +15,6 @@
 
 /* 运行时状态、参数和外设地址统一由 firmware_memory_map.h 提供。 */
 
-/* =============================================================================
- * case3 当前项值渲染 (0x7458-0x7A32 精简)：按项号 item_index 显示其值/枚举到 (row,0xb)。
- * 所有值串地址与枚举宽度均经 原始固件证据校验，禁止臆造。
- * ========================================================================== */
-
 static void ui_draw_basic_parameter_item(uint32_t item_index, uint32_t row, uint32_t highlight) {
   switch (item_index) {
   case 0:
@@ -46,8 +41,7 @@ static void ui_draw_basic_parameter_item(uint32_t item_index, uint32_t row, uint
   case 3:
     display_draw_uint4(parameter_transformer_ratio, row, 0xb, highlight);
     break;
-  /*原固件：范围≥限值时画限值(列0xb)再补单位(列0xf,highlight=0)，
-   * 否则只画 UI_STR_OPTION_DISABLED（0x6038），不画单位。 */
+
   case 4:
     if (parameter_voltage_range >= parameter_voltage_limit) {
       display_draw_uint4(parameter_voltage_limit, row, 0xb, highlight);
@@ -72,7 +66,7 @@ static void ui_draw_basic_parameter_item(uint32_t item_index, uint32_t row, uint
     break;
   case 8:
     display_draw_number3((uint8_t)parameter_phase_limit, row, 0xb, highlight);
-    break; /*原固件 LDRB */
+    break;
   case 9:
     display_draw_signed_angle(parameter_master_slave_offset, row, 0xb, highlight);
     break;
@@ -112,15 +106,11 @@ static void ui_draw_basic_parameter_item(uint32_t item_index, uint32_t row, uint
     break;
   case 15:
     display_draw_number3((uint8_t)parameter_start_phase, row, 0xb, highlight);
-    break; /*原固件 LDRB */
+    break;
   }
 }
 
-/* =============================================================================
- * case3 整页值渲染 (0x7458-0x7C1A)：ui_statistics_timeout_ticks_ptr 计数到 0xFB 后重绘当前页全部 4
- * 项值， 当前项高亮(highlight=1)、其余正常(highlight=0)。原厂导航/编辑后仅重画标签会把值列清掉，
- * 靠此公共尾部整页重绘恢复——正是"未选中行值被清除"的修复点。
- * ========================================================================== */
+/* 重绘基本参数页当前页的 4 个项目，当前项高亮显示。 */
 static void ui_draw_basic_parameter_page(uint32_t item_index) {
   uint32_t page = item_index >> 2;
   uint32_t item_offset;
@@ -129,10 +119,7 @@ static void ui_draw_basic_parameter_page(uint32_t item_index) {
                                  ((page << 2) + item_offset) == item_index ? 1 : 0);
 }
 
-/* =============================================================================
- * case4 单项目值渲染 (0x8252-0x85BE)：按项号 item_index 显示保护参数值+单位到 (row,0xb)。
- * highlight=1 高亮当前项；0 普通。值串/单位地址全部 bin 校验（§13），禁止臆造。
- * ========================================================================== */
+/* 按项目编号绘制保护参数值：数值项显示数值，文字项显示对应枚举。 */
 static void ui_draw_protection_parameter_value(uint32_t item_index, uint32_t row,
                                                uint32_t highlight) {
   switch (item_index) {
@@ -192,9 +179,9 @@ static void ui_draw_protection_parameter_value(uint32_t item_index, uint32_t row
   }
 }
 
-/* 绘制当前项所在整页（10 项 = 页0:0-3, 页1:4-7, 页2:8-9），高亮当前项 */
+/* 重绘当前页的保护参数项目，当前项高亮显示。 */
 static void ui_draw_protection_parameter_page(uint32_t item_index) {
-  /*原固件 `cmp #8; blt 0x85C0` + 0x8504 `cmp #0xc; bge 0x85C0`：项号 >= 12 整段跳过 */
+
   if (item_index >= 0xc)
     return;
   uint32_t page = item_index >> 2;
@@ -205,13 +192,12 @@ static void ui_draw_protection_parameter_page(uint32_t item_index) {
     uint32_t item = start + item_offset;
     ui_draw_protection_parameter_value(item, item_offset, (item == item_index) ? 1 : 0);
   }
-  /* 页0/1 第 4 行之后若仍有空行则留空对齐（页2 padding 已在 item_count=2 覆盖） */
-  if (page == 2) { /* rows 2,3 由标题符串 0x5ba4 已画空格，无需再清 */
+  /* 页 2 仅有两项，剩余行保持空白。 */
+  if (page == 2) { /* 页 2 仅有两项，剩余行保持空白。 */
   }
 }
 
-/* case5 通讯：单行值渲染（item_index=0..3
- * 本机地址/波特率/校验位/通讯校验，row=item_index，highlight=0/1 高亮） */
+/* 绘制通信参数页单项值：本机地址、波特率、校验方式与通讯校验开关。 */
 static void ui_draw_communication_parameter_value(uint32_t item_index, uint32_t highlight) {
   switch (item_index) {
   case 0:
@@ -246,9 +232,7 @@ static void ui_draw_communication_parameter_page(uint32_t item_index) {
     ui_draw_communication_parameter_value(item_offset, (item_offset == item_index) ? 1 : 0);
 }
 
-/* case6 密码错/对的延时循环（0x8C5A-0x8C8E 段）：
- * 外层 watchdog_delay_outer_ticks_ptr 计数到 0x2710=10000，内层 watchdog_delay_inner_ticks_ptr
- * 计数到 0x3E8=1000， 每个外层进位喂一次狗（watchdog_feed@0x238）。 */
+/* 密码校验反馈延时：外层 10000 次、内层 1000 次，每完成一次外层喂狗。 */
 static void ui_delay_for_password_feedback(void) {
   watchdog_delay_outer_ticks = 0;
   for (;;) {
@@ -263,20 +247,17 @@ static void ui_delay_for_password_feedback(void) {
   }
 }
 
-/* =============================================================================
- * ui_state_machine_process(0x458C)
- * 流程：entry 公共逻辑（state_entry_ticks_ptr/去抖/故障码/启停/统计）→ ui_screen_id_ptr 分发到各
- * case。 各 case 以顺序 if 级联实现；case 内部按 key_code 分发。
- * ========================================================================== */
+/* 界面状态机主处理：先更新公共入口状态，再按当前页面编号分发事件。 */
 
+/* 状态机公共入口：处理按键唤醒/背光超时、运行计时、故障事件码、统计同步与输入联锁检查。 */
 static void ui_state_machine_update_entry(key_code_t key_code) {
-  /* ================= entry 公共逻辑 (0x458C-0x4B16) ================= */
+  /* 公共入口逻辑 */
   (state_entry_ticks)++;
   if (key_code != KEY_NONE) {
     state_entry_ticks = 0;
     lcd_backlight_set(1);
   }
-  /* 背光无操作超时：10000 × 2ms ≈20秒（用户定制，原固件 为5000拍）。 */
+
   if (state_entry_ticks > 10000u) {
     state_entry_ticks = 0;
     lcd_backlight_set(0);
@@ -352,7 +333,7 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
     output_ramp_value = 0;
     output_ramp_target = 0;
     output_run_state = 0;
-    board_outputs_set_safe(); /* 0xE79A */
+    board_outputs_set_safe();
   } else {
     bsp_gpio_p0_21_set(0);
     bsp_gpio_p1_23_set(0);
@@ -384,7 +365,7 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
       parameter_sync_retry_count = 0;
       parameters_sync_to_eeprom();
     }
-    /*原固件 `ldr [0x4D1C]; cbnz 0x49EA`：retry 计数非 0 时整块跳过（0x4D1C=状态槽） */
+
     if (runtime_persist_counter == 0x12c && parameter_sync_pending == 2 &&
         parameter_sync_retry_count == 0) {
       parameter_sync_pending = 0;
@@ -444,13 +425,15 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
 
 static void ui_state_machine_dispatch_pages(key_code_t key_code);
 
+/* 界面状态机主入口：更新公共状态后按当前页面编号分发事件。 */
 void ui_state_machine_process(key_code_t key_code) {
   ui_state_machine_update_entry(key_code);
   ui_state_machine_dispatch_pages(key_code);
 }
 
+/* 主界面页面：运行状态显示、启停控制、手动调节和菜单入口处理。 */
 static void ui_page_main(key_code_t key_code) {
-  /* ---------- case1 运行状态屏 (0x4B16-0x541C) ---------- */
+  /* ---------- case1 运行状态屏  ---------- */
   if (key_code == KEY_CLEAR_STATISTICS && operation_configuration == 0) {
     ui_screen_id = UI_SCREEN_RUNTIME_CLEAR;
     ui_item_index = 0;
@@ -518,7 +501,7 @@ static void ui_page_main(key_code_t key_code) {
     if (parameter_control_mode == 0 && ui_control_display_mode != 1) {
       ui_control_display_mode = 1;
       bsp_gpio_p1_20_set(1);
-      bsp_gpio_p1_21_set(0); /* 0x4E44：r0=1 → P1.20 置位高；还原分析曾误作 0，已还原 */
+      bsp_gpio_p1_21_set(0);
       display_draw_string(UI_STR_CONTROL_MODE_VOLTAGE, 3, 0, 0);
     } else if (parameter_control_mode == 1 && ui_control_display_mode != 2) {
       ui_control_display_mode = 2;
@@ -533,9 +516,7 @@ static void ui_page_main(key_code_t key_code) {
     }
   }
 
-  /* 0x4CF2 直接跳到 0x4EBC：显示刷新未到 350 tick 时仍须执行输入扫描。
-   * 这段不能放在 ui_idle_refresh_ticks_ptr>=0x15e
-   * 内，否则复位/急停/operation_configuration_ptr-STOP 只会每 350 次扫描一次。 */
+  /* 复位/急停/启停输入需要每拍扫描，不能只在每 350 拍的整页刷新时处理。 */
   emergency_stop_debounce = input_debounce_p117();
   if (output_fault_flags != 0) {
     if (emergency_stop_debounce == 2 && parameter_auxiliary_mode == 0) { /* 复位流程 */
@@ -543,9 +524,8 @@ static void ui_page_main(key_code_t key_code) {
       operation_configuration = 0;
       stop_pending = 1;
       stop_request = 0;
-      display_draw_string(UI_STR_RESETTING, 3, 0xa, 0); /*原固件：复位(行3,列0xa) */
-      /* 双层延时：watchdog_delay_inner_ticks_ptr 内层
-       * 0→0x7d0（do-while），watchdog_delay_outer_ticks_ptr 外层到 0xbb8（0x4EFA-0x4F36） */
+      display_draw_string(UI_STR_RESETTING, 3, 0xa, 0);
+      /* 复位提示延时：外层 3000 次、内层 2000 次，每次外层完成喂狗。 */
       watchdog_delay_outer_ticks = 0;
       for (;;) {
         watchdog_delay_inner_ticks = 0;
@@ -557,7 +537,7 @@ static void ui_page_main(key_code_t key_code) {
         if (watchdog_delay_outer_ticks >= 0xbb8)
           break;
       }
-      display_draw_string(UI_STR_RESTARTING, 3, 0xa, 0); /*原固件：重启(行3,列0xa) */
+      display_draw_string(UI_STR_RESTARTING, 3, 0xa, 0);
       watchdog_delay_outer_ticks = 0;
       for (;;) {
         watchdog_delay_inner_ticks = 0;
@@ -607,8 +587,7 @@ static void ui_page_main(key_code_t key_code) {
     }
     return;
   }
-  /* parameter_emergency_stop_ptr(状态槽)==1/2：恒压切换/复位设置（逻辑同
-   * parameter_auxiliary_mode_ptr==1/2） */
+
   if (parameter_emergency_stop == 1) {
     if (emergency_stop_debounce != 2 && ui_control_display_mode != 1) {
       ui_secondary_display_mode = 1;
@@ -699,13 +678,10 @@ static void ui_page_main(key_code_t key_code) {
       display_draw_string(UI_STR_STATUS_RUNNING, 3, 0xa, 0);
     }
   }
-  /* 0x52FA：parameter_control_method_ptr 三分支不受 output_fault_flags_ptr 门控——原厂 0x52A2 在
-   * output_fault_flags_ptr!=0 时 cbnz 跳到 0x52FA 仍执行三分支，仅 operation_configuration_ptr/STOP
-   * 逻辑(0x52A8-0x52F6)被 output_fault_flags_ptr 跳过。 若放回 output_fault_flags_ptr==0
-   * 分支内，output_fault_flags_ptr=7(缺相)时首页第一行上下键将永远不执行。 */
+
   if (parameter_control_method == 0) {
     output_reference_value = frequency_reference;
-    /*原固件 cbnz(mode0) / 0x5328 cmp #1;bne 0x5342：mode==2 不重算 target_amplitude */
+
     if (parameter_control_mode == 0)
       target_amplitude = (frequency_reference * parameter_voltage_range) / 1000;
     else if (parameter_control_mode == 1)
@@ -714,8 +690,7 @@ static void ui_page_main(key_code_t key_code) {
     output_secondary_reference = target_amplitude;
   } else if (parameter_control_method == 1) {
     output_reference_average = output_secondary_reference;
-  } else if (parameter_control_method ==
-             2) { /*原固件 cmp #2;bne 0x542C：method>=3 直接跳过手动 ±1 */
+  } else if (parameter_control_method == 2) {
     if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
       (manual_reference_value)++;
       if (manual_reference_value > 0x3e8)
@@ -734,20 +709,21 @@ static void ui_page_main(key_code_t key_code) {
       display_draw_fixed_1dec(manual_reference_value, 0, 9, 0);
     }
     output_reference_value = manual_reference_value;
-    /*原固件 cbnz(mode0) / 0x53FE cmp #1;bne 0x5418：mode==2 不重算 manual_scaled_output */
+
     if (parameter_control_mode == 0)
       manual_scaled_output = (manual_reference_value * parameter_voltage_range) / 1000;
     else if (parameter_control_mode == 1)
       manual_scaled_output = (manual_reference_value * parameter_current_range) / 1000;
-    output_reference_average = manual_scaled_output; /* 0x541A→0x541E：仅
-                        parameter_control_method_ptr==2 覆盖；0/1 走 0x4C1C→0x541C 跳过 */
+    output_reference_average =
+        manual_scaled_output; /* 面板给定时使用手动缩放输出，其他控制手法沿用目标幅值计算。 */
     output_secondary_reference = manual_scaled_output;
   }
   return;
 }
 
+/* 校准菜单页面处理。 */
 static void ui_page_calibration_menu(key_code_t key_code) {
-  /* ---------- caseA 参数密码屏 (0x541C-0x5572) ---------- */
+  /* ---------- caseA 参数密码屏  ---------- */
   if (key_code == KEY_CONFIRM) {
     ui_item_index = 0;
     while (ui_item_index < 6) {
@@ -784,7 +760,7 @@ static void ui_page_calibration_menu(key_code_t key_code) {
   if (ui_idle_refresh_ticks >= 0x1f4) {
     ui_idle_refresh_ticks = 0;
     (ui_calibration_timeout_ticks)--;
-    display_draw_number3((uint8_t)ui_calibration_timeout_ticks, 3, 6, 0); /*原固件 LDRB */
+    display_draw_number3((uint8_t)ui_calibration_timeout_ticks, 3, 6, 0);
     if (ui_calibration_timeout_ticks == 0) {
       ui_screen_id = UI_SCREEN_MAIN_MENU;
       display_show_main_screen();
@@ -794,8 +770,9 @@ static void ui_page_calibration_menu(key_code_t key_code) {
   return;
 }
 
+/* 校准执行页面处理。 */
 static void ui_page_calibration_active(key_code_t key_code) {
-  /* ---------- case62 初始密码屏 (0x5572-0x5748) ---------- */
+  /* ---------- case62 初始密码屏  ---------- */
   if (key_code == KEY_CONFIRM) {
     ui_item_index = 0;
     while (ui_item_index < 6) {
@@ -833,7 +810,7 @@ static void ui_page_calibration_active(key_code_t key_code) {
   if (ui_idle_refresh_ticks >= 0x1f4) {
     ui_idle_refresh_ticks = 0;
     (ui_calibration_timeout_ticks)--;
-    display_draw_number3((uint8_t)ui_calibration_timeout_ticks, 3, 6, 0); /*原固件 LDRB */
+    display_draw_number3((uint8_t)ui_calibration_timeout_ticks, 3, 6, 0);
     if (ui_calibration_timeout_ticks == 0) {
       ui_screen_id = UI_SCREEN_MAIN_MENU;
       display_show_main_screen();
@@ -843,9 +820,9 @@ static void ui_page_calibration_active(key_code_t key_code) {
   return;
 }
 
+/* 校准结果页面处理。 */
 static void ui_page_calibration_result(key_code_t key_code) {
-  /* ---------- case63 初始参数
-   * (0x5748-0x6134)，ui_item_index_ptr=项0-10，ui_view_mode_ptr=0导航/1编辑 ---------- */
+  /* ---------- case63 初始参数页面 ---------- */
   if (key_code == KEY_CONFIRM) {
     ui_idle_timeout_ticks = 0;
     (ui_view_mode)++;
@@ -1005,11 +982,7 @@ static void ui_page_calibration_result(key_code_t key_code) {
   }
   (ui_statistics_timeout_ticks)++;
   if (ui_statistics_timeout_ticks == 0xfb) {
-    /* 0x5C82-0x5F72：整页重绘，当前项反显（highlight=1），其余 highlight=0。
-     * 行号=项号%4：项0-3→row0-3、项4-7→row0-3、项8-0xa→row0-2。
-     * 项0-4=4位数值(display_draw_uint4，地址 状态槽/a0/a8/b0/b8)；
-     * 项5=parameter_emergency_stop_ptr、项6=parameter_auxiliary_mode_ptr、项7=parameter_feedback_mode_ptr、项8=parameter_input_mode_ptr、
-     * 项9=状态槽、项0xa=起始相位(8位装入 display_draw_number3)。 */
+
     if (ui_item_index < 4) {
       display_draw_uint4(parameter_current_calibration_a, 0, 0xb, (ui_item_index == 0) ? 1 : 0);
       display_draw_uint4(parameter_current_calibration_b, 1, 0xb, (ui_item_index == 1) ? 1 : 0);
@@ -1018,29 +991,27 @@ static void ui_page_calibration_result(key_code_t key_code) {
     } else if (ui_item_index < 8) {
       /* item4=输出电压数值 row0 */
       display_draw_uint4(parameter_voltage_calibration, 0, 0xb, (ui_item_index == 4) ? 1 : 0);
-      /* item5=parameter_emergency_stop_ptr row1：0=急停/1=外控/2=限相
-       *原固件 `cmp #2; bne 0x5DE0`：只有 0/1/2 画，>=3 不画 */
+
       if (parameter_emergency_stop == 0)
         display_draw_string(UI_STR_EMERGENCY_STOP_OFF, 1, 0xb, (ui_item_index == 5) ? 1 : 0);
       else if (parameter_emergency_stop == 1)
         display_draw_string(UI_STR_EMERGENCY_STOP_ON, 1, 0xb, (ui_item_index == 5) ? 1 : 0);
       else if (parameter_emergency_stop == 2)
         display_draw_string(UI_STR_EMERGENCY_STOP_AUTO, 1, 0xb, (ui_item_index == 5) ? 1 : 0);
-      /* item6=parameter_auxiliary_mode_ptr row2：0=复位/1=外控/2=限相
-       *原固件 `cmp #2; bne 0x5E60`：只有 0/1/2 画，>=3 不画 */
+
       if (parameter_auxiliary_mode == 0)
         display_draw_string(UI_STR_AUXILIARY_MODE_OFF, 2, 0xb, (ui_item_index == 6) ? 1 : 0);
       else if (parameter_auxiliary_mode == 1)
         display_draw_string(UI_STR_EMERGENCY_STOP_ON, 2, 0xb, (ui_item_index == 6) ? 1 : 0);
       else if (parameter_auxiliary_mode == 2)
         display_draw_string(UI_STR_EMERGENCY_STOP_AUTO, 2, 0xb, (ui_item_index == 6) ? 1 : 0);
-      /* item7=parameter_feedback_mode_ptr row3：==0→关闭(0x6038)；!=0→检测(0x6040) */
+      /* item7=parameter_feedback_mode row3：==0→关闭；!=0→检测 */
       if (parameter_feedback_mode == 0)
         display_draw_string(UI_STR_OPTION_DISABLED, 3, 0xb, (ui_item_index == 7) ? 1 : 0);
       else
         display_draw_string(UI_STR_FEEDBACK_ON, 3, 0xb, (ui_item_index == 7) ? 1 : 0);
     } else if (ui_item_index < 0xc) {
-      /* item8=parameter_input_mode_ptr row0：0=电压/1=电流 */
+      /* item8=parameter_input_mode row0：0=电压/1=电流 */
       if (parameter_input_mode == 0)
         display_draw_string(UI_STR_INPUT_MODE_ANALOG, 0, 0xb, (ui_item_index == 8) ? 1 : 0);
       else
@@ -1051,18 +1022,14 @@ static void ui_page_calibration_result(key_code_t key_code) {
       else
         display_draw_string(UI_STR_OUTPUT_PHASE_B, 1, 0xb, (ui_item_index == 9) ? 1 : 0);
       /* item0xa=起始相位 row2（8 位装入） */
-      display_draw_number3((uint8_t)parameter_start_phase, 2, 0xb,
-                           (ui_item_index == 0xa) ? 1 : 0); /*原固件 LDRB */
+      display_draw_number3((uint8_t)parameter_start_phase, 2, 0xb, (ui_item_index == 0xa) ? 1 : 0);
     }
   }
-  /* ui_statistics_timeout_ticks_ptr 超 0x1F4 → 回绕为 0；编辑态按 ui_item_index_ptr
-   * 用空格串擦除当前项值列 （与 0xFB 整页重绘交替 → 值"反显/消失"闪烁，周期≈501
-   * 帧，0x5F74-0x60FE）。 擦除串：0x5B38=4空格(项0-4 数值)、0x6474=5空格(项5-9
-   * 文字)、0x647C=3空格(项0xa 3位)。 行号=项号%4。 */
+  /* 刷新节流：计数到 0x1F4 后回绕；编辑态擦除当前项数值列并重绘整页。 */
   if (ui_statistics_timeout_ticks > 0x1f4) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
-      return; /* 查看态：本帧提前返回，跳过 ui_idle_timeout_ticks_ptr++ */
+      return; /* 查看态提前返回。 */
     if (ui_item_index == 0)
       display_draw_string(UI_STR_CALIBRATION_RESULT_SHARED, 0, 0xb, 0);
     if (ui_item_index == 1)
@@ -1086,8 +1053,7 @@ static void ui_page_calibration_result(key_code_t key_code) {
     if (ui_item_index == 0xa)
       display_draw_string(UI_STR_BASIC_SHARED_LABEL_ALT, 2, 0xb, 0);
   }
-  /* 编辑空闲超时回主屏（0x6102-0x6132）：ui_idle_timeout_ticks_ptr
-   * 每帧累加（非仅擦除帧）；ui_view_mode_ptr==0 帧已提前返回 */
+  /* 编辑空闲超时回主屏：每帧累计，查看态帧已提前返回。 */
   (ui_idle_timeout_ticks)++;
   if (ui_idle_timeout_ticks >= 0x1388) {
     ui_idle_timeout_ticks = 0;
@@ -1099,9 +1065,9 @@ static void ui_page_calibration_result(key_code_t key_code) {
   return;
 }
 
+/* 基本参数列表页面处理。 */
 static void ui_page_basic_parameters(key_code_t key_code) {
-  /* ---------- case2 主菜单页1 (0x6134-0x69D6)，ui_item_index_ptr=选项0-8 ----------
- 在原固件 的 item8（手动平衡入口，UP 钳位 >7 不可达）位置新增第 9 项语言选择。 */
+
   if (key_code == KEY_BACK) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
@@ -1225,8 +1191,7 @@ static void ui_page_basic_parameters(key_code_t key_code) {
       ui_item_index = 0;
       watchdog_delay_outer_ticks = 0;
       display_clear();
-      /*原固件 是 ldr r0,[0x6aa0] 取字面量值 0x4D9C（" 密码:------"），
-       * 不是取 0x6aa0 处的指令字节——0x6AA0 处 4 字节=9C 4D 00 00 会只显示"M"。 */
+
       display_draw_string(UI_STR_MAIN_CALIBRATION_LABEL, 1, 0, 0);
     }
     if (ui_item_index == 4) {
@@ -1309,14 +1274,14 @@ static void ui_page_basic_parameters(key_code_t key_code) {
   return;
 }
 
+/* 基本参数编辑页面处理。 */
 static void ui_page_basic_parameter_edit(key_code_t key_code) {
-  uint32_t item_index = ui_item_index; /* 项号 */
+  uint32_t item_index = ui_item_index; /* 当前编辑项目号。 */
 
-  /* 原汇编公共尾部 0x7446-0x744E 对刷新计数加一。提前执行可保持所有
-   * 提前返回/辅助绘制调用下的同一可观察结果；按键分支在下方写入最终值。 */
+  /* 每次调用先推进刷新计数；按键分支随后更新最终状态。 */
   (ui_statistics_timeout_ticks)++;
 
-  /* ---- key_code==1：在 查看/编辑 之间切换 ui_view_mode_ptr，并复位修改空闲计时 ---- */
+  /* ---- key_code==1：在 查看/编辑 之间切换 ui_view_mode，并复位修改空闲计时 ---- */
   if (key_code == KEY_CONFIRM) {
     ui_idle_timeout_ticks = 0;
     (ui_view_mode)++;
@@ -1340,7 +1305,7 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
     display_draw_string(UI_STR_STATIC_PAGE_LINE_4, 3, 0, 0);
   }
 
-  /* ---- key_code==2/3 且 *ui_view_mode_ptr==0：项间导航 (ui_item_index_ptr=0..15) ---- */
+  /* ---- key_code==2/3 且 *ui_view_mode==0：项间导航 (ui_item_index=0..15) ---- */
   else if ((key_code == KEY_DOWN || key_code == KEY_UP) && ui_view_mode == 0) {
     ui_idle_timeout_ticks = 0;
     if (key_code == KEY_UP) {
@@ -1382,7 +1347,7 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
     }
   }
 
-  /* ---- key_code==2/0x16/3/0x21 且 *ui_view_mode_ptr==1：修改当前项值 ---- */
+  /* ---- key_code==2/0x16/3/0x21 且 *ui_view_mode==1：修改当前项值 ---- */
   else if ((key_code == KEY_DOWN || key_code == KEY_FAST_UP || key_code == KEY_UP ||
             key_code == KEY_FAST_DOWN) &&
            ui_view_mode == 1) {
@@ -1558,27 +1523,27 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
           (parameter_control_method)++;
           if (parameter_control_method > 2)
             parameter_control_method = 2;
-          break; /*原固件 钳位 */
+          break;
         case 11:
           (parameter_start_mode)++;
           if (parameter_start_mode > 1)
             parameter_start_mode = 1;
-          break; /*原固件 钳位 */
+          break;
         case 12:
           (parameter_emergency_stop)++;
           if (parameter_emergency_stop > 2)
             parameter_emergency_stop = 2;
-          break; /*原固件 钳位 */
+          break;
         case 13:
           (parameter_feedback_mode)++;
           if (parameter_feedback_mode > 1)
             parameter_feedback_mode = 1;
-          break; /*原固件 钳位 */
+          break;
         case 14:
           (parameter_input_mode)++;
           if (parameter_input_mode > 1)
             parameter_input_mode = 1;
-          break; /*原固件 钳位 */
+          break;
         case 15:
           (parameter_start_phase)++;
           if (parameter_start_phase > 0xb4)
@@ -1589,23 +1554,17 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
     }
   }
 
-  /* ---- ui_statistics_timeout_ticks_ptr 计数到 0xFB：整页重绘当前页全部 4
-   * 项值(当前项高亮)，恢复被标签重绘清掉的值列 ---- */
+  /* 刷新节流：计数值达到 0xFB 时整页重绘当前页，当前项高亮。 */
   if (ui_statistics_timeout_ticks == 0xfb)
     ui_draw_basic_parameter_page(ui_item_index);
 
-  /* ---- ui_statistics_timeout_ticks_ptr 超过 0x1F4：回绕为 0；编辑态按 ui_item_index_ptr
-   * 用空格擦除当前项值列 ---- */
-  /* 与 0xFB 整页重绘(当前项反显)交替 → 值"反显/消失"闪烁，周期≈501 帧 (0x7A32-0x7BD8)。
-   * 空格串：0x6474=5空格(item0/10..14)、0x7068=4空格(item1..7)、0x647C=0x6474+8=3空格(item8/9/15)。
-   * item4/5 按 parameter_voltage_range_ptr/parameter_current_range_ptr
-   * 是否顶到限位选宽/窄擦除串。 */
+  /* 计数值超过 0x1F4 后回绕；编辑态用空格串擦除当前项数值列。 */
+  /* 整页重绘与擦除交替形成闪烁提示，擦除串长度按项目类型选择。 */
   if (ui_statistics_timeout_ticks > 0x1f4) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
-      return; /* 查看态：本帧提前返回(b.adjusted_value 0x4ba8=pop{r4})，跳过
- ui_idle_timeout_ticks_ptr++ */
-    /*原固件 每个 case 重新 ldr [ui_item_index_ptr]，不用入口缓存值 */
+      return; /* 查看态提前返回。 */
+
     switch (ui_item_index) {
     case 0:
       display_draw_string(UI_STR_BASIC_SHARED_LABEL, 0, 0xb, 0);
@@ -1664,8 +1623,7 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
     }
   }
 
-  /* ---- 恒压/恒流(parameter_control_mode_ptr<2)且软起时间 parameter_soft_start_time_ptr
-   * 未配置时自动置 1 (0x7BE2-0x7BF4)； 随后编辑空闲超时回到主屏 (0x7BD8-0x7C16) ---- */
+  /* 恒压/恒流模式下软起时间未配置时自动置 1，随后处理编辑空闲超时。 */
   (ui_idle_timeout_ticks)++;
   if (parameter_control_mode < 2 && parameter_soft_start_time == 0)
     parameter_soft_start_time = 1;
@@ -1677,6 +1635,7 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
   return;
 }
 
+/* 保护参数页面处理。 */
 static void ui_page_protection(key_code_t key_code) {
   (ui_statistics_timeout_ticks)++;
   /* ---- key_code==1：切换编辑态 ---- */
@@ -1701,7 +1660,7 @@ static void ui_page_protection(key_code_t key_code) {
     display_draw_string(UI_STR_STATIC_PAGE_LINE_4, 3, 0, 0);
   }
 
-  /* ---- key_code==2/3 且 *ui_view_mode_ptr==0：项间导航 (ui_item_index_ptr=0..9) + 画页标题 ----
+  /* ---- key_code==2/3 且 *ui_view_mode==0：项间导航 (ui_item_index=0..9) + 画页标题 ----
    */
   else if ((key_code == KEY_DOWN || key_code == KEY_UP) && ui_view_mode == 0) {
     ui_idle_timeout_ticks = 0;
@@ -1726,7 +1685,7 @@ static void ui_page_protection(key_code_t key_code) {
       display_draw_string(UI_STR_PROTECTION_LABEL_03, 2, 0, 0);
       display_draw_string(UI_STR_PROTECTION_LABEL_04, 3, 0, 0);
     } else if (ui_item_index < 0xc) {
-      /*原固件: cmp #8 blt 0x7DBA / 0x7D86: cmp #0xc bge 0x7DBA —— 仅 8<=项号<12 画第 3 页 */
+
       display_draw_string(UI_STR_PROTECTION_LABEL_05, 0, 0, 0);
       display_draw_string(UI_STR_PROTECTION_LABEL_06, 1, 0, 0);
       display_draw_string(UI_STR_CALIBRATION_RESULT_VALUE_4, 2, 0, 0);
@@ -1734,14 +1693,14 @@ static void ui_page_protection(key_code_t key_code) {
     }
   }
 
-  /* ---- key_code==2/0x16/3/0x21 且 *ui_view_mode_ptr==1：修改当前项值 ---- */
+  /* ---- key_code==2/0x16/3/0x21 且 *ui_view_mode==1：修改当前项值 ---- */
   else if ((key_code == KEY_DOWN || key_code == KEY_FAST_UP || key_code == KEY_UP ||
             key_code == KEY_FAST_DOWN) &&
            ui_view_mode == 1) {
     uint32_t item_index = ui_item_index;
     ui_idle_timeout_ticks = 0;
     /* 增：key_code==2 / key_code == KEY_FAST_UP → uint8_t 项 +1（时间/缺相/三相平衡），word 项
-     * +1(2)/+5(0x16) */
+     * +1(2)/+5 */
     if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
       /* uint8_t 项 1/3/5/7 +1 clamp 0xc8；8 +1 clamp 1；9 +1 clamp 0x3c */
       if (item_index == 1) {
@@ -1770,7 +1729,7 @@ static void ui_page_protection(key_code_t key_code) {
           parameter_phase_balance = 0x3c;
       }
       /* word 项 0/2/4/6：key_code==2 +1 / key_code == KEY_FAST_UP +5，上限
-       * parameter_voltage_range_ptr / parameter_current_range_ptr / parameter_transformer_ratio_ptr
+       * parameter_voltage_range / parameter_current_range / parameter_transformer_ratio
        */
       if (item_index == 0) {
         parameter_overvoltage_limit += (key_code == KEY_FAST_UP) ? 5 : 1;
@@ -1851,19 +1810,16 @@ static void ui_page_protection(key_code_t key_code) {
     ui_statistics_timeout_ticks = 0xfb;
   }
 
-  /* ---- 刷新节流：ui_statistics_timeout_ticks_ptr==0xfb 时重绘当前页（高亮当前项） ---- */
+  /* ---- 刷新节流：ui_statistics_timeout_ticks==0xfb 时重绘当前页（高亮当前项） ---- */
   if (ui_statistics_timeout_ticks == 0xfb)
     ui_draw_protection_parameter_page(ui_item_index);
 
-  /* ---- ui_statistics_timeout_ticks_ptr 超过 0x1F4：回绕为 0；编辑态按 ui_item_index_ptr
-   * 用空格擦除当前项值列 ---- */
-  /* 与 0xFB 整页重绘(当前项反显)交替 → 值"反显/消失"闪烁，周期≈501 帧 (0x85C4-0x874E)。
-   * 窄串 0x7E6C=4 空格（word 项 0/2/4/6 值≠0、uint8_t 项 1/3/5/7）；
-   * 宽串 0x6474=5 空格（word 项值==0、uint8_t 项 8/9）。 */
+  /* 计数值超过 0x1F4 后回绕；编辑态用空格串擦除当前项数值列。 */
+  /* 整页重绘与擦除交替形成闪烁提示，擦除串长度按项目类型选择。 */
   if (ui_statistics_timeout_ticks > 0x1f4) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
-      return; /* 查看态：本帧提前返回 */
+      return; /* 查看态提前返回。 */
     switch (ui_item_index) {
     case 0:
       if (parameter_overvoltage_limit != 0)
@@ -1918,9 +1874,10 @@ static void ui_page_protection(key_code_t key_code) {
   return;
 }
 
+/* 通信参数页面处理。 */
 static void ui_page_communication(key_code_t key_code) {
   (ui_statistics_timeout_ticks)++;
-  /* key_code==1：进入/退出编辑模式（ui_view_mode_ptr 0<->1） */
+  /* key_code==1：进入/退出编辑模式（ui_view_mode 0<->1） */
   if (key_code == KEY_CONFIRM) {
     ui_idle_timeout_ticks = 0;
     (ui_view_mode)++;
@@ -1928,7 +1885,7 @@ static void ui_page_communication(key_code_t key_code) {
       ui_view_mode = 0;
     ui_statistics_timeout_ticks = (ui_view_mode == 0) ? 0xfb : 0x1f5;
   }
-  /* key_code==4：返回基本参数主菜单（ui_screen_id_ptr=2/ui_item_index_ptr=2），立即写回 EEPROM */
+  /* key_code==4：返回基本参数主菜单（ui_screen_id=2/ui_item_index=2），立即写回 EEPROM */
   else if (key_code == KEY_BACK) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_BASIC_PARAMETERS;
@@ -1940,7 +1897,7 @@ static void ui_page_communication(key_code_t key_code) {
     display_draw_string(UI_STR_STATIC_PAGE_LINE_3, 2, 0, 1);
     display_draw_string(UI_STR_STATIC_PAGE_LINE_4, 3, 0, 0);
   }
-  /* 导航（ui_view_mode_ptr==0，key2/3 上下移，仅 4 项） */
+  /* 导航（ui_view_mode==0，key2/3 上下移，仅 4 项） */
   else if ((key_code == KEY_DOWN || key_code == KEY_UP) && ui_view_mode == 0) {
     ui_idle_timeout_ticks = 0;
     ui_statistics_timeout_ticks = 0xfb;
@@ -1953,14 +1910,14 @@ static void ui_page_communication(key_code_t key_code) {
       if (ui_item_index > 0)
         (ui_item_index)--;
     }
-    if (ui_item_index < 4) { /* 重绘通讯页标题帧（值列 0xb/0xa 由刷新块绘制） */
+    if (ui_item_index < 4) { /* 重绘通讯页标题帧（值列 由刷新块绘制） */
       display_draw_string(UI_STR_COMMUNICATION_LABEL_01, 0, 0, 0);
       display_draw_string(UI_STR_COMMUNICATION_LABEL_02, 1, 0, 0);
       display_draw_string(UI_STR_COMMUNICATION_LABEL_03, 2, 0, 0);
       display_draw_string(UI_STR_COMMUNICATION_LABEL_04, 3, 0, 0);
     }
   }
-  /* 编辑（ui_view_mode_ptr==1，key2/0x16 增、key3/0x21 减；uint8_t 项恒 ±1，word 项恒 ±1） */
+  /* 编辑 */
   else if ((key_code == KEY_DOWN || key_code == KEY_FAST_UP || key_code == KEY_UP ||
             key_code == KEY_FAST_DOWN) &&
            ui_view_mode == 1) {
@@ -2004,7 +1961,7 @@ static void ui_page_communication(key_code_t key_code) {
     }
   }
 
-  /* ---- 刷新节流：ui_statistics_timeout_ticks_ptr==0xfb 时整页重绘（高亮当前项） ---- */
+  /* ---- 刷新节流：ui_statistics_timeout_ticks==0xfb 时整页重绘（高亮当前项） ---- */
   if (ui_statistics_timeout_ticks == 0xfb) {
     if (ui_item_index < 4)
       ui_draw_communication_parameter_page(ui_item_index);
@@ -2033,9 +1990,10 @@ static void ui_page_communication(key_code_t key_code) {
   return;
 }
 
+/* 相位校准/同步参数校准页面处理。 */
 static void ui_page_phase_calibration(key_code_t key_code) {
   output_enable_state_byte = 1;
-  /* 相位偏移 增（key3/0x21 上限 0x2b0）/ 减（key2/0x16 下限 0x45） */
+  /* 相位偏移 增/ 减 */
   if (key_code == KEY_UP || key_code == KEY_FAST_DOWN) {
     ui_idle_timeout_ticks = 0;
     (frequency_adjustment)++;
@@ -2050,8 +2008,7 @@ static void ui_page_phase_calibration(key_code_t key_code) {
     (frequency_adjustment)--;
     display_draw_offset(frequency_adjustment, 2, 7, 1);
   }
-  /* 运行状态行显示（output_fault_flags_ptr!=0 停机 / operation_configuration_ptr 控制
-   * ui_system_status_ptr 0/1/2） */
+  /* 运行状态行：故障时显示 FAULT，停机时显示 RUNNING 或输出禁止状态。 */
   if (output_fault_flags != 0) {
     ui_system_status = 0;
     display_draw_string(UI_STR_STATUS_FAULT, 3, 0xa, 0);
@@ -2084,7 +2041,7 @@ static void ui_page_phase_calibration(key_code_t key_code) {
     display_draw_string(UI_STR_BASIC_LABEL_06, 1, 0, 1);
     display_draw_string(UI_STR_BASIC_LABEL_07, 2, 0, 0);
     display_draw_string(UI_STR_BASIC_LABEL_08, 3, 0, 0);
-    if (frequency_adjustment != frequency_adjust_shadow) { /* 写 EEPROM reg 0xc9/0xca */
+    if (frequency_adjustment != frequency_adjust_shadow) { /* 写回 EEPROM 参数同步。 */
       frequency_adjust_shadow = frequency_adjustment;
       i2c_write_reg((uint16_t)frequency_adjust_shadow >> 8, 0xc9);
       i2c_write_reg((uint8_t)frequency_adjust_shadow, 0xca);
@@ -2096,7 +2053,7 @@ static void ui_page_phase_calibration(key_code_t key_code) {
     ui_system_status = 0;
     return;
   }
-  /* 超时尾（0x3a98=15000） */
+  /* 超时尾 */
   (ui_idle_timeout_ticks)++;
   if (ui_idle_timeout_ticks >= 0x3a98) {
     ui_idle_timeout_ticks = 0;
@@ -2110,6 +2067,7 @@ static void ui_page_phase_calibration(key_code_t key_code) {
   return;
 }
 
+/* 运行时间查询页面处理。 */
 static void ui_page_runtime_query(key_code_t key_code) {
   if (key_code == KEY_BACK) {
     ui_idle_timeout_ticks = 0;
@@ -2143,6 +2101,7 @@ static void ui_page_runtime_query(key_code_t key_code) {
   return;
 }
 
+/* 版本信息页面处理。 */
 static void ui_page_version(key_code_t key_code) {
   if (key_code == KEY_BACK) {
     ui_idle_timeout_ticks = 0;
@@ -2165,9 +2124,10 @@ static void ui_page_version(key_code_t key_code) {
   return;
 }
 
+/* 手动平衡页面处理。 */
 static void ui_page_manual_balance(key_code_t key_code) {
   output_enable_state_byte = 1;
-  /* phase_balance_angle_ptr 增（key2/0x16 上限 0xc7=199）/ 减（key3/0x21 下限 2） */
+  /* phase_balance_angle 增/ 减 */
   if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
     ui_idle_timeout_ticks = 0;
     (phase_balance_angle)++;
@@ -2182,7 +2142,7 @@ static void ui_page_manual_balance(key_code_t key_code) {
     (phase_balance_angle)--;
     display_draw_signed_angle(phase_balance_angle, 2, 7, 1);
   }
-  /* 运行状态行显示（与 case8 相同） */
+  /* 运行状态行显示（逻辑同相位校准页）。 */
   if (output_fault_flags != 0) {
     display_draw_string(UI_STR_STATUS_FAULT, 3, 0xa, 0);
   } else {
@@ -2213,7 +2173,7 @@ static void ui_page_manual_balance(key_code_t key_code) {
     display_draw_string(UI_STR_MANUAL_BALANCE_PAGE_LABEL, 1, 0, 0);
     display_draw_string(UI_STR_MANUAL_BALANCE_PAGE_LABEL, 2, 0, 0);
     display_draw_string(UI_STR_MANUAL_BALANCE_PAGE_LABEL, 3, 0, 0);
-    if (phase_balance_angle != eeprom_shadow_phase_calib) { /* 写 EEPROM reg 0x1c */
+    if (phase_balance_angle != eeprom_shadow_phase_calib) { /* 写回 EEPROM 参数同步。 */
       eeprom_shadow_phase_calib = phase_balance_angle;
       i2c_write_reg(eeprom_shadow_phase_calib, 0x1c);
     }
@@ -2234,6 +2194,7 @@ static void ui_page_manual_balance(key_code_t key_code) {
   return;
 }
 
+/* 运行时间清零确认页面处理。 */
 static void ui_page_runtime_clear(key_code_t key_code) {
   if (key_code == KEY_BACK) {
     ui_screen_id = UI_SCREEN_MAIN_MENU;
@@ -2259,6 +2220,7 @@ static void ui_page_runtime_clear(key_code_t key_code) {
   return;
 }
 
+/* 状态监视/故障代码页面处理。 */
 static void ui_page_status_monitor(key_code_t key_code) {
   if (key_code == KEY_BACK) {
     ui_screen_id = UI_SCREEN_MAIN_MENU;
@@ -2272,7 +2234,7 @@ static void ui_page_status_monitor(key_code_t key_code) {
     display_draw_string(UI_STR_STATUS_MONITOR_TITLE, 0, 4, 0);
     if (output_fault_flags == 0) {
       display_draw_string(UI_STR_STATUS_MONITOR_LABEL, 2, 0, 0);
-      /*原固件 movs r0,#0; 0xA09E b 0x999C：无故障重绘帧直接返回，跳过本帧 idle 计数 */
+
       return;
     } else {
       if (output_fault_flags & 0x4)
@@ -2318,17 +2280,17 @@ static void ui_page_status_monitor(key_code_t key_code) {
   return;
 }
 
+/* 运行小时数页面处理。 */
 static void ui_page_runtime_hours(key_code_t key_code) {
   if (key_code == KEY_CONFIRM) {
-    /* 输入前密码 password_part_b_ptr（状态槽）：逐位校验 password_input_buffer_ptr(状态槽)
-     */
+
     ui_item_index = 0;
     while (ui_item_index < 6) {
       if (password_input_buffer_ptr[ui_item_index] == password_part_b_ptr[ui_item_index]) {
         password_input_buffer_ptr[ui_item_index] = 0;
         (ui_item_index)++;
       } else {
-        /* 密码错：显示 '密码错' 标题（0x56dc）+ 延时 3 段 → 回主菜单 4 行 */
+        /* 密码错误：显示密码错误提示并延时后返回主菜单。 */
         display_clear();
         display_draw_string(UI_STR_PASSWORD_ERROR, 1, 4, 0);
         ui_delay_for_password_feedback();
@@ -2342,7 +2304,7 @@ static void ui_page_runtime_hours(key_code_t key_code) {
         return;
       }
     }
-    /* 密码对：提示 0x8f6c → 延时 → 0x8f78 → 延时 → 0x8f88 → 延时 → 清 EEPROM reg5/6 → 死等 */
+    /* 写回 EEPROM 参数同步。 */
     display_clear();
     display_draw_string(UI_STR_RUNTIME_HOURS_LABEL_1, 1, 0, 0);
     ui_delay_for_password_feedback();
@@ -2354,9 +2316,9 @@ static void ui_page_runtime_hours(key_code_t key_code) {
     i2c_write_reg(0, 5);
     i2c_write_reg(0, 6);
     for (;;) {
-    } /* 0x8DEE 死等（系统重置进入初始参数） */
+    } /* 死等（系统重置进入初始参数） */
   } else if (key_code == KEY_INITIAL_PARAMETER_PASSWORD) {
-    /* 初始密码 password_part_c_ptr（状态槽）：校验 password_input_buffer_ptr */
+
     ui_item_index = 0;
     while (ui_item_index < 6) {
       if (password_input_buffer_ptr[ui_item_index] == password_part_c_ptr[ui_item_index]) {
@@ -2376,7 +2338,7 @@ static void ui_page_runtime_hours(key_code_t key_code) {
         return;
       }
     }
-    /* 密码对：清 EEPROM reg5/6/7/8 → 死等 */
+    /* 写回 EEPROM 参数同步。 */
     display_clear();
     display_draw_string(UI_STR_RUNTIME_HOURS_LABEL_4, 1, 0, 0);
     ui_delay_for_password_feedback();
@@ -2411,7 +2373,7 @@ static void ui_page_runtime_hours(key_code_t key_code) {
     }
     return;
   }
-  /* 超时尾（0x1388=5000） */
+  /* 超时尾 */
   (ui_idle_timeout_ticks)++;
   if (ui_idle_timeout_ticks >= 0x1388) {
     ui_idle_timeout_ticks = 0;
@@ -2421,9 +2383,10 @@ static void ui_page_runtime_hours(key_code_t key_code) {
   return;
 }
 
+/* PID 参数页面处理。 */
 static void ui_page_pid(key_code_t key_code) {
   (ui_statistics_timeout_ticks)++;
-  /* key_code==1 编辑/浏览切换：ui_view_mode_ptr 在 0/1 间翻转，随之调整 O 刷新节奏 */
+  /* key_code==1 编辑/浏览切换：ui_view_mode 在 0/1 间翻转，随之调整 O 刷新节奏 */
   if (key_code == KEY_CONFIRM) {
     ui_idle_timeout_ticks = 0;
     (ui_view_mode)++;
@@ -2434,7 +2397,7 @@ static void ui_page_pid(key_code_t key_code) {
     if (ui_view_mode == 1)
       ui_statistics_timeout_ticks = 0x1f5;
   }
-  /* key_code==4 回主菜单：当前 PID 模式槽复制到显示缓冲 状态槽/状态槽 */
+
   else if (key_code == KEY_BACK) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_BASIC_PARAMETERS;
@@ -2462,7 +2425,7 @@ static void ui_page_pid(key_code_t key_code) {
       parameter_active_gain_b = parameter_profile4_gain_b;
     }
   }
-  /* key_code==2/3/0x16/0x21：*ui_view_mode_ptr==1 编辑，否则 (key_code==2/3 && PIDMODE==4) 导航 */
+  /* 上下键：编辑态修改当前值，查看态切换 PID 子项或页面。 */
   if (key_code == KEY_DOWN || key_code == KEY_FAST_UP || key_code == KEY_UP ||
       key_code == KEY_FAST_DOWN) {
     if (ui_view_mode == 1) {
@@ -2470,7 +2433,7 @@ static void ui_page_pid(key_code_t key_code) {
       /* ---------- 编辑 ---------- */
       ui_idle_timeout_ticks = 0;
       if (key_code == KEY_UP || key_code == KEY_FAST_DOWN) {
-        /* 降方向（0x933C-0x94E8） */
+        /* 降方向 */
         if (ui_item_index == 0) {
           (parameter_pid_profile)++;
           if (parameter_pid_profile >= 4)
@@ -2509,7 +2472,7 @@ static void ui_page_pid(key_code_t key_code) {
             (parameter_closed_loop_gain_low)--;
         }
       } else {
-        /* 升方向（0x94EA-0x960E） */
+        /* 升方向 */
         if (ui_item_index == 0) {
           if (parameter_pid_profile > 1)
             (parameter_pid_profile)--;
@@ -2555,7 +2518,7 @@ static void ui_page_pid(key_code_t key_code) {
         }
       }
     } else if ((key_code == KEY_DOWN || key_code == KEY_UP) && parameter_pid_profile == 4) {
-      /* ---------- 导航（0x921E-0x931A）：切换子项页标题 ---------- */
+      /* ---------- 导航：切换子项页标题 ---------- */
       ui_idle_timeout_ticks = 0;
       ui_statistics_timeout_ticks = 0xfb;
       if (key_code == KEY_UP) {
@@ -2587,11 +2550,11 @@ static void ui_page_pid(key_code_t key_code) {
       }
     }
   }
-  /* ---------- 刷新区（0x9614-0x9984）：ui_statistics_timeout_ticks_ptr 计到 0xfb 时按
-   * ui_item_index_ptr 重绘 ---------- */
+  /* ---------- 刷新区：ui_statistics_timeout_ticks 计到 0xfb 时按
+   * ui_item_index 重绘 ---------- */
   if (ui_statistics_timeout_ticks == 0xfb) {
     if (ui_item_index < 4) {
-      /* 模式名 row0 col0xb（PIDMODE 1-4 → 0x6af8 基） */
+      /* 模式名 row0 col0xb */
       if (ui_item_index == 0) {
         if (parameter_pid_profile == 1)
           display_draw_string(UI_STR_PID_PROFILE_1, 0, 0xb, 1);
@@ -2611,7 +2574,7 @@ static void ui_page_pid(key_code_t key_code) {
         if (parameter_pid_profile == 4)
           display_draw_string(UI_STR_PID_PROFILE_4, 0, 0xb, 0);
       }
-      /* P 值 row1（PIDMODE 1-4 槽 = 状态槽/13/15/17） */
+
       if (ui_item_index == 1) {
         if (parameter_pid_profile == 1)
           display_draw_uint4(parameter_profile1_gain_a, 1, 0xb, 1);
@@ -2631,7 +2594,7 @@ static void ui_page_pid(key_code_t key_code) {
         if (parameter_pid_profile == 4)
           display_draw_uint4(parameter_profile4_gain_a, 1, 0xb, 0);
       }
-      /* I 值 row2（PIDMODE 1-4 槽 = 状态槽/14/16/18） */
+
       if (ui_item_index == 2) {
         if (parameter_pid_profile == 1)
           display_draw_uint4(parameter_profile1_gain_b, 2, 0xb, 1);
@@ -2651,12 +2614,10 @@ static void ui_page_pid(key_code_t key_code) {
         if (parameter_pid_profile == 4)
           display_draw_uint4(parameter_profile4_gain_b, 2, 0xb, 0);
       }
-      /* ui_item_index_ptr<4 仅 mode/P/I 三行（PI 控制无 D 槽）。ui_item_index_ptr==3
-       * 无值可显，走下行 inv=0 */
-      /* （反汇编 cmp *ui_item_index_ptr,#4 / blt 0x994e 确认：ui_item_index_ptr<4 全送
-       * <8→0x9984，无 row3 绘制） */
+      /* 前四项仅显示模式/P/I 三行，项 3 无对应数值。 */
+
     } else if (ui_item_index < 8) {
-      /* 增益子项 row0-3（状态槽-25） */
+
       if (ui_item_index == 4)
         display_draw_uint4(parameter_closed_loop_upper, 0, 0xb, 1);
       else
@@ -2674,19 +2635,19 @@ static void ui_page_pid(key_code_t key_code) {
       else
         display_draw_uint4(parameter_closed_loop_gain_mid, 3, 0xb, 0);
     } else if (ui_item_index >= 8 && ui_item_index < 0xc) {
-      /* 增益子项 row0（状态槽） */
+
       if (ui_item_index == 8)
         display_draw_uint4(parameter_closed_loop_gain_low, 0, 0xb, 1);
       else
         display_draw_uint4(parameter_closed_loop_gain_low, 0, 0xb, 0);
     }
   }
-  /* ---------- 超时清高亮（0x9984-0x9A56） ---------- */
+  /* ---------- 超时清高亮 ---------- */
   if (ui_statistics_timeout_ticks > 0x1f4) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
-      return; /* b.adjusted_value 0x4ba8 回到 case1 主界面 */
-    /* 按 ui_item_index_ptr 清当前行（0x6474 空格，col0xb） */
+      return; /* b.adjusted_value 回到 case1 主界面 */
+    /* 按 ui_item_index 清当前行 */
     if (ui_item_index == 0)
       display_draw_string(UI_STR_BASIC_SHARED_LABEL, 0, 0xb, 0);
     if (ui_item_index == 1)
@@ -2706,7 +2667,7 @@ static void ui_page_pid(key_code_t key_code) {
     if (ui_item_index == 8)
       display_draw_string(UI_STR_BASIC_SHARED_LABEL, 0, 0xb, 0);
   }
-  /* ---------- 超时尾（0x9A56-0x9A82，0xc350=50000） ---------- */
+  /* ---------- 超时尾 ---------- */
   (ui_idle_timeout_ticks)++;
   if (ui_idle_timeout_ticks >= 0xc350) {
     ui_idle_timeout_ticks = 0;
@@ -2716,8 +2677,9 @@ static void ui_page_pid(key_code_t key_code) {
   return;
 }
 
+/* 密码输入与认证页面处理。 */
 static void ui_page_authentication(key_code_t key_code) {
-  /* ---- key_code==4 回主菜单（0xA2D0-A2E4） ---- */
+  /* ---- key_code==4 回主菜单 ---- */
   if (key_code == KEY_BACK) {
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -2725,7 +2687,7 @@ static void ui_page_authentication(key_code_t key_code) {
     return;
   }
 
-  /* ---- key_code==1 且当前停机 → 初始参数屏（0xA2E6-A32C） ---- */
+  /* ---- key_code==1 且当前停机 → 初始参数屏 ---- */
   if (key_code == KEY_CONFIRM && operation_configuration == 0) {
     display_clear();
     ui_screen_id = 0xa;
@@ -2738,13 +2700,13 @@ static void ui_page_authentication(key_code_t key_code) {
     return;
   }
 
-  /* ---- ui_idle_refresh_ticks_ptr 周期刷新 + 继电器/模式切换（0xA32E-A43C） ---- */
+  /* ---- ui_idle_refresh_ticks 周期刷新 + 继电器/模式切换 ---- */
   (ui_idle_refresh_ticks)++;
   if (ui_idle_refresh_ticks >= 0x15e) {
     ui_idle_refresh_ticks = 0;
-    display_draw_uint4(adc_output_current_a, 0, 9, 0); /* 状态槽 */
-    display_draw_uint4(adc_output_current_b, 1, 9, 0); /* 状态槽 */
-    display_draw_uint4(adc_output_current_c, 2, 9, 0); /* 状态槽 */
+    display_draw_uint4(adc_output_current_a, 0, 9, 0);
+    display_draw_uint4(adc_output_current_b, 1, 9, 0);
+    display_draw_uint4(adc_output_current_c, 2, 9, 0);
     if (output_fault_flags != 0) {
       ui_system_status = 0;
       display_draw_string(UI_STR_STATUS_FAULT, 3, 0xa, 0);
@@ -2758,7 +2720,7 @@ static void ui_page_authentication(key_code_t key_code) {
         bsp_gpio_p1_20_set(1);
         bsp_gpio_p1_21_set(0);
         display_draw_string(UI_STR_CONTROL_MODE_VOLTAGE, 3, 0, 0);
-      } /* 0xA3B0/B8：parameter_control_mode_ptr!=0 或 ui_control_display_mode_ptr==1 时跳过 */
+      } /* 仅当控制方式与显示状态变化时重绘控制方式文本。 */
     }
     if (parameter_control_mode == 1) {
       if (ui_control_display_mode != 2) {
@@ -2778,7 +2740,7 @@ static void ui_page_authentication(key_code_t key_code) {
     }
   }
 
-  /* ---- 状态机：复位按键去抖 → 故障停机斜坡 / STOP 段（0xA43C-A708） ---- */
+  /* ---- 状态机：复位按键去抖 → 故障停机斜坡 / STOP 段 ---- */
   emergency_stop_debounce = input_debounce_p117();
   if (output_fault_flags != 0 && emergency_stop_debounce == 2) {
     if (parameter_auxiliary_mode == 0) {
@@ -2811,7 +2773,7 @@ static void ui_page_authentication(key_code_t key_code) {
           break;
       }
       for (;;) {
-      } /* 0xA50A 故障停机后锁定，等看门狗复位 */
+      } /* 故障停机后锁定，等待看门狗复位。 */
     }
   }
   if (parameter_auxiliary_mode == 1) {
@@ -2836,9 +2798,9 @@ static void ui_page_authentication(key_code_t key_code) {
     if (emergency_stop_debounce == 2)
       reset_output_state = 1;
   }
-  emergency_stop_debounce = input_debounce_p06(); /* 急停去抖覆盖 emergency_stop_debounce_ptr */
+  emergency_stop_debounce = input_debounce_p06(); /* 读取急停输入去抖结果。 */
 
-  /* ---- 故障/急停/启停逻辑（0xA710-A96C） ---- */
+  /* ---- 故障/急停/启停逻辑 ---- */
   if (output_fault_flags == 0 && emergency_stop_debounce == 2 && parameter_emergency_stop == 0) {
     run_request = 1;
     operation_configuration = 0;
@@ -2888,8 +2850,7 @@ static void ui_page_authentication(key_code_t key_code) {
     display_draw_string(UI_STR_STATUS_OUTPUT_DISABLED, 3, 0xa, 0);
   }
   if (output_fault_flags == 0 && stop_pending == 0 && run_stop_state == 0 &&
-      parameter_control_method ==
-          0) { /* 0xA85E 块A停机（run_stop_state_ptr==0，无 key_code 要求） */
+      parameter_control_method == 0) { /* 停止状态处理。 */
     stop_pending = 1;
     stop_request = 0;
     operation_configuration = 0;
@@ -2929,7 +2890,7 @@ static void ui_page_authentication(key_code_t key_code) {
     }
   }
 
-  /* ---- 幅值/频率计算 + 手动调节（0xA96C-AA9A） ---- */
+  /* ---- 幅值/频率计算 + 手动调节 ---- */
   if (parameter_control_method == 0) {
     output_reference_value = frequency_reference;
     if (parameter_control_mode == 0)
@@ -2965,7 +2926,7 @@ static void ui_page_authentication(key_code_t key_code) {
     output_secondary_reference = manual_scaled_output;
   }
 
-  /* ---- 超时尾（0xAA9A，0x1388=5000） ---- */
+  /* ---- 超时尾 ---- */
   (ui_idle_timeout_ticks)++;
   if (ui_idle_timeout_ticks >= 0x1388) {
     ui_idle_timeout_ticks = 0;
@@ -2975,6 +2936,7 @@ static void ui_page_authentication(key_code_t key_code) {
   return;
 }
 
+/* 语言选择页面处理。 */
 static void ui_page_language(key_code_t key_code) {
   if (key_code == KEY_UP || key_code == KEY_DOWN) {
     ui_item_index =
@@ -2999,6 +2961,7 @@ static void ui_page_language(key_code_t key_code) {
   }
 }
 
+/* 根据当前页面编号分发到对应页面处理函数。 */
 static void ui_state_machine_dispatch_pages(key_code_t key_code) {
   switch (ui_screen_id) {
   case UI_SCREEN_MAIN_MENU:
@@ -3056,8 +3019,7 @@ static void ui_state_machine_dispatch_pages(key_code_t key_code) {
     ui_page_language(key_code);
     return;
   default:
-    /*原固件 分派链末端 0xA2CE→0xA3CC→0xAA9A：非法屏号仍执行 idle 计数与 0x1388 超时回到主屏，
-     * 否则屏幕会永久停在该非法屏号。 */
+
     (ui_idle_timeout_ticks)++;
     if (ui_idle_timeout_ticks >= 0x1388) {
       ui_idle_timeout_ticks = 0;

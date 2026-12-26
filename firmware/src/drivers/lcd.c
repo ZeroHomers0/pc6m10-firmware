@@ -9,9 +9,7 @@
 #include "drivers/lcd.h"
 #include "app/ui_strings.h"
 
-/* LCD 背光/控制线：on<1 → 关闭（CLR bit24），否则开启（SET bit24）
- * （ui_state_machine_process 屏幕超时>5000 拍后调 lcd_backlight_set(0) 关闭；非 RS！RS 实为 bit27）
- * （LCD GPIO 池基址为 0x2009C000；+0x3C=CLR / +0x38=SET） */
+/* LCD 背光控制线：on<1 关闭，否则开启。 */
 
 void lcd_backlight_set(int on) {
   if (on < 1) {
@@ -67,10 +65,8 @@ void lcd_write_data_byte(uint32_t byte_value) {
   return;
 }
 
-/* 写数据（RS=1，P1.27），invert==0 正写 / else 反写（^0xFF）
- * 反汇编核实：实参 2 个（byte_value, invert）；RS=1 → delay_busy_loops(1) →
- * lcd_write_data_byte(byte_value[^0xFF]) → delay_busy_loops(1) → E=1 → delay_busy_loops(1) → E=0 →
- * delay_busy_loops(1)。原还原分析器生成的多余参数为伪影。 */
+/* 写显示数据（RS=1，P1.27）：invert 非 0 时按位取反发送；
+ * 时序为 Setup → 数据总线写入 → E 脉冲锁存。 */
 void display_write_data(uint32_t byte_value, int invert) {
   FIO1->SET = FIO1->SET | 0x8000000; /* P1.27 RS=1（数据模式） */
   delay_busy_loops(1);
@@ -87,7 +83,7 @@ void display_write_data(uint32_t byte_value, int invert) {
   return;
 }
 
-/* 写命令（RS=0，P1.27）—— 反汇编核实 1 实参 */
+/* 写显示命令（RS=0，P1.27）。 */
 void display_write_command(uint32_t cmd) {
   FIO1->CLR = FIO1->CLR | 0x8000000; /* P1.27 RS=0（命令模式） */
   delay_busy_loops(1);
@@ -100,7 +96,7 @@ void display_write_command(uint32_t cmd) {
   return;
 }
 
-/* 清屏：上下两半各 8 页（0xB8..0xBF），每页 64 字节写 0 */
+/* 清屏：上下两半各 8 页，每页 64 字节写 0 */
 void display_clear(void) {
   uint8_t column;
   uint8_t page;
@@ -130,7 +126,7 @@ void display_clear(void) {
 
 /* P1 口 GPIO 初始化 + LCD 上电初始化序列
  * P1.0-7(DB)+P1.24-28(控制) 置输出；然后 CS 切换 +
- * display_write_command(0xC0)+display_write_command(0x3F) 开显示 */
+ * display_write_command+display_write_command 开显示 */
 void lcd_gpio_init(void) {
   FIO1->DIR = FIO1->DIR | 0x8000000;  /* FIODIR bit27 */
   FIO1->DIR = FIO1->DIR | 0x10000000; /* bit28 */
@@ -205,17 +201,6 @@ static const uint8_t menu_gbk_glyphs[11][32] = {
      0x02, 0x02, 0x0a, 0x12, 0x42, 0x82, 0x7f, 0x02, 0x02, 0x00}, /* 持 */
 };
 
-/* 扩展 8×8 字形：X 与 O —— 原厂字库仅 36 字符（map @状态槽 无 X/O），产品信息
- * "厂商:XIANPOWER" 的 X/O 查表未命中会渲染空白（原厂串 SINEP0WER 用数字 0 因此无感）。
- * 本表为对本固件的有意扩展（用户 明确授权，与 PC12M-2 方案C 同款）：
- * 与原字库同格式（每字 0x10 字节 = 8 列 × 2 页，列高字节 bit7=行首），
- * display_draw_char8 对 X 提前匹配。
- * 字形风格与原字库一致：字符使用 col0-6、有效像素位于行3-13、笔画 1px。
- * 'O' 直接复用原字库数字 '0'（原厂 SINEP0WER 即用 0 代替 O）。
- * 'X' 的两条斜线在行8、col3 真实相交；上下页只是 LCD 的 8 行分页，不是字形
- * 中间留白。此前把行5-9留空会把 X 画成菱形，已按原字库 N/A/V 的实际行高修正。
- * 注意：这是对原固件 的**有意定制偏离**（原固件 渲染 X/O 为空白），A/B 快照区
- * 无差异，仅"渲染 X/O 字符"的 GPIO 写迹与 OLD 不同（OLD 不写）。 */
 static const unsigned char ext_char8_x[0x10] = {
     /* 'X' 上页（行3-7，两斜线收敛） */ 0x08,
     0x30,
@@ -235,12 +220,12 @@ static const unsigned char ext_char8_x[0x10] = {
     0x00,
 };
 
-/* 英文界面补充字形：原厂紧凑 ASCII 字库缺少 / G J K L Q Y；O 复用数字 0，
- * X 使用上面的专用点阵。点阵格式与原字库一致（8 列 × 2 页，每字 0x10 字节）。 */
+/* 英文界面补充字形：ASCII 紧凑字库缺少 / G J K L Q Y，因此在此补充；
+ * O 复用数字 0，X 使用上面的专用点阵。点阵格式为 8 列 × 2 页，每字 0x10 字节。 */
 static const unsigned char ext_char8_map[] = "/GJKLQY";
 static const unsigned char ext_char8_font[][0x10] = {
     {0x00, 0x00, 0x00, 0x80, 0x60, 0x10, 0x08, 0x00, 0x00, 0x0c, 0x03, 0x00, 0x00, 0x00, 0x00,
-     0x00}, /* / */
+     0x00}, /* 斜杠 / 字形 */
     {0xf0, 0x18, 0x08, 0x08, 0x18, 0x10, 0x00, 0x00, 0x1f, 0x30, 0x20, 0x21, 0x31, 0x1f, 0x00,
      0x00}, /* G */
     {0x00, 0x08, 0x08, 0xf8, 0x08, 0x08, 0x00, 0x00, 0x18, 0x20, 0x20, 0x1f, 0x00, 0x00, 0x00,
@@ -272,9 +257,7 @@ static const uint8_t language_gbk_glyphs[][0x20] = {
      0x04, 0x0a, 0x11, 0x20, 0x40, 0x40, 0x80, 0x80, 0x00, 0x00}, /* 文 */
 };
 
-/* α 等比例采样 Times New Roman 原字形（30×31），上下占满16行。
- * α 占两列，下标 min/max 各占两列：总宽仍为4列，值列/单位列不移动。
- * 所有扩展点阵与原 X/O 扩展集中在本字符资源区。 */
+/* 扩展字符点阵：α、min、max 下标及补充标点，上下两页占满 16 行。 */
 static const uint8_t menu_ascii_codes[] = {0x6d, 0x69, 0x6e, 0x61, 0x78, 0x80,
                                            0x81, 0x82, 0x83, 0x84, 0x85};
 static const uint8_t menu_ascii_glyphs[11][16] = {
@@ -302,21 +285,16 @@ static const uint8_t menu_ascii_glyphs[11][16] = {
      0x00}, /* max right */
 };
 
-/* 渲染 8×8 ASCII 字符
- * 查表 状态槽（0x24 个 8×8 字符映射表）→ 字形表 状态槽（每字 0x10 字节）
- * X 匹配扩展字形表（见 ext_char8_x）；O 复用原字库数字 0；其余查原字库。
- * column<8 → 上半屏（CS1），否则下半屏（CS2，column-8）
- * row=行，column=列×8+0x40 地址 */
 void display_draw_char8(uint32_t character, char row, uint32_t column, uint32_t invert) {
   uint32_t bit_index;
   uint32_t glyph_index;
   uint32_t glyph_base;
 
   glyph_index = 0;
-  if (character == 0x4f) { /* 'O'：直接复用原字库索引0的数字'0' */
+  if (character == 0x4f) { /* 'O' 复用数字 0 的字形索引。 */
     glyph_index = 0;
     glyph_base = lcd_ascii_font;
-  } else if (character == 0x58) { /* 'X'：原厂字库无 X，走扩展字形表 */
+  } else if (character == 0x58) { /* 'X' 使用扩展字形表。 */
     glyph_index = 0;
     glyph_base = (uint32_t)ext_char8_x;
   } else if (character == 0x6d || character == 0x69 || character == 0x6e || character == 0x61 ||
@@ -367,9 +345,7 @@ glyph8_found:
   return;
 }
 
-/* 渲染 16×16 汉字（GB 双字节）
- * 查表 状态槽（0x8F 个汉字，每字 2 字节码）→ 字形 状态槽（每字 0x20 字节）
- * 行占 2 页（上半字 + 下半字） */
+/* 渲染 16×16 全角汉字：按区位码查字库并逐列输出上下两页点阵。 */
 void display_draw_char16(uint32_t gb_hi, uint32_t gb_lo, char row, int column, uint32_t invert) {
   uint32_t col2;
   uint32_t glyph_base = lcd_gbk_font;
@@ -378,7 +354,7 @@ void display_draw_char16(uint32_t gb_hi, uint32_t gb_lo, char row, int column, u
 
   glyph_index = 0;
   col2 = (column - (column >> 0x1f) & 0x1ffU) >> 1;
-  /* 新增汉字；原字库和映射保持原样。 */
+  /* 语言选择页新增汉字及其映射。 */
   static const uint16_t menu_gbk_codes[] = {0xb2b9, 0xb3a5, 0xc3e6, 0xd4b6, 0xcdac, 0xb2bd,
                                             0xcbb2, 0xbde2, 0xbef9, 0xd1a1, 0xb3d6};
   uint32_t code = (gb_hi << 8) | gb_lo;
@@ -434,10 +410,10 @@ void display_draw_char16(uint32_t gb_hi, uint32_t gb_lo, char row, int column, u
   return;
 }
 
-/* 字符串渲染：逐字符，<0xA1 走 8×8 半角，>=0xA1 走 16×16 全角（双字节）
- * 等价实现：还原分析把 string_address 直传**原固件 flash 字符串地址**（如 0x47dc），GCC 重链接后该
- * 地址是指令字节。此处经 ui_string_resolve 把 flash 地址映射到内嵌 GBK blob 偏移；未命中
- * （RAM/外设地址）原样返回。见 src/strpool.c。 */
+/* 字符串渲染：逐字符处理，字节 < 0xA1 按 8×8 半角 ASCII 渲染，
+ * 字节 >= 0xA1 按 16×16 全角 GBK 双字节渲染。
+ * string_address 通过 ui_string_resolve 解析为当前语言字符串指针；
+ * 无法映射的地址原样返回。 */
 void display_draw_string(int string_address, uint32_t row, uint32_t column, uint32_t invert) {
   uint32_t i;
 
@@ -577,7 +553,7 @@ void display_draw_uint5(uint32_t value, uint32_t row, int column, uint32_t inver
   return;
 }
 
-/* 6 位数字（最大位权除数为 0x000186A0） */
+/* 6 位数字 */
 void display_draw_uint6(uint32_t value, uint32_t row, int column, uint32_t invert) {
   if (lcd_max_decimal_divisor - 1 < value) {
     display_draw_digit(value / lcd_max_decimal_divisor & 0xff, row, column, invert);
@@ -639,7 +615,7 @@ void display_draw_signed_angle(int angle, uint32_t row, int column, uint32_t inv
   return;
 }
 
-/* 偏移量显示（中心 0x148=328，±显示；用于恢复出厂屏的偏移值） */
+/* 偏移量显示 */
 void display_draw_offset(uint32_t offset, uint32_t row, int column, uint32_t invert) {
   if (offset < 0x148) {
     display_draw_char8(0x2b, row, column, invert); /* '+' */
@@ -729,7 +705,7 @@ void display_show_main_screen(void) {
   display_draw_string(UI_STR_SPLASH_LINE_3, 2, 0, 0);
   display_draw_string(UI_STR_SPLASH_LINE_4, 3, 0, 0);
   if (lcd_source_mode == '\0') {
-    display_draw_fixed_1dec(lcd_source_value, 0, 9, 0); /* 反汇编 0x42B4 核：r3=0 → 4 参 */
+    display_draw_fixed_1dec(lcd_source_value, 0, 9, 0); /* 顶层运行模式参数。 */
   }
   if (lcd_source_mode == '\x01') {
     display_draw_fixed_1dec(lcd_source_value_alt_a, 0, 9, 0);
@@ -771,16 +747,14 @@ void display_show_static_screen(void) {
   return;
 }
 
-/* 标定屏：4 行标定值 + 光标行高亮（ADC 标定除数显示；与相位校准相关）
- * 状态槽=光标行；状态槽/AC/B0/B4=4 个标定值 */
+/* 显示标定屏：输出 4 行标定值和当前光标行反显。 */
 void display_show_calibration_screen(void) {
   display_draw_string(UI_STR_CALIBRATION_PAGE_TITLE, 0, 0, 0);
   display_draw_string(UI_STR_CALIBRATION_PAGE_LINE_2, 1, 0, 0);
   display_draw_string(UI_STR_CALIBRATION_PAGE_LINE_3, 2, 0, 0);
   display_draw_string(UI_STR_CALIBRATION_PAGE_LINE_4, 3, 0, 0);
   if (lcd_calibration_cursor == '\0') {
-    display_draw_uint4(lcd_calibration_value_1, 0, 0xb,
-                       1); /* 反汇编 0x44FA/0x4520 核：if 分支 r3=1、else r3=0 */
+    display_draw_uint4(lcd_calibration_value_1, 0, 0xb, 1); /* 当前光标所在行反显。 */
   } else {
     display_draw_uint4(lcd_calibration_value_1, 0, 0xb, 0);
   }

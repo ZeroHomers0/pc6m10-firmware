@@ -18,7 +18,7 @@ void i2c_gpio_init(void) {
 void i2c_delay_short(void) {
   volatile uint32_t i;
   for (i = 5; i != 0; i--) {
-    /* 原固件空转延时。 */
+    /* 空转延时，保持 GPIO 模拟 I2C 时序。 */
   }
 }
 
@@ -60,9 +60,9 @@ void i2c_stop(void) {
   return;
 }
 
-/* 发送 1 字节（MSB 先）+ 读 ACK；返回 ACK（1=无应答/从机未拉低）
- * 反汇编核实（0x1D3C）：data=(data<<1)&0xFF，移位过程不保留多余返回值；
- * ACK：读 FIO0PIN(+0x14) bit10，为高→1（无 ACK），为低→0（ACK）。 */
+/* 发送 1 字节（MSB 先）并读取 ACK：
+ * 返回 1 表示无应答（SDA 被拉高），返回 0 表示从机应答。
+ * 读取 FIO0PIN bit10 判断 SDA 电平。 */
 uint32_t i2c_write_byte(uint32_t byte_value) {
   uint32_t data;
   uint32_t i;
@@ -95,8 +95,7 @@ uint32_t i2c_write_byte(uint32_t byte_value) {
   return ack_status;
 }
 
-/* 接收 1 字节（MSB 先）+ 发 NACK；返回读到的字节
- * 反汇编核实（0x1DFA）：data=(data<<1)&0xFF；SDA 引脚高→该位=1。 */
+/* 接收 1 字节（MSB 先）并发送 NACK；SDA 引脚为高时对应数据位为 1。 */
 uint32_t i2c_read_byte(void) {
   uint32_t data;
   uint32_t i;
@@ -125,8 +124,6 @@ uint32_t i2c_read_byte(void) {
   return data;
 }
 
-/* 写芯片寄存器：[0xA6][reg][value] + STOP + 写周期等待
- * data=写寄存器数据、reg_addr=寄存器号；ACK 记录到 状态槽 */
 void i2c_write_reg(uint32_t data, uint32_t reg_addr) {
   uint8_t ack_status;
 
@@ -155,7 +152,7 @@ void i2c_read_reg(uint8_t *out_buf, uint32_t reg_addr) {
   i2c_start();                       /* 重复 START */
   ack_status = i2c_write_byte(0xa7); /* 器件地址读 */
   i2c_ack_status = ack_status;
-  ack_status = i2c_read_byte(); /* 原还原分析 i2c_read_byte(0) 实参去掉 */
+  ack_status = i2c_read_byte(); /* 读取应答状态。 */
   *out_buf = ack_status;        /* 读 1 字节 */
   i2c_stop();
   i2c_delay(2);

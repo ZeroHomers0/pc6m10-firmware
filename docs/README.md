@@ -1,12 +1,9 @@
 # 文档目录
 
-项目最新入口仍为根目录 `AGENTS.md` 和 `DOCUMENTATION_INDEX.md`。
+| 文档 | 内容 |
+|---|---|
+| [DEVELOPMENT.md](DEVELOPMENT.md) | 工具链安装、构建、测试、烧写与发布流程 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 固件分层、模块职责、内存布局与数据表 |
+| [CODING_STANDARD.md](CODING_STANDARD.md) | 目录/命名/注释/格式/测试规范 |
 
-- `project/`：当前应用指南、数据段清单和项目状态。
-- `analysis/`：按模块整理的逆向结论；`REVERSE_ENGINEERING_AI_GUIDE.md` 是后续同类项目的
-  AI 逆向、验证、构建与烧写总方法。
-- `w8/`：实机验证总入口、离线证据、硬件清单和软件操作。
-- `history/`：历史计划、过程记录和时间点审计，不作为当前状态来源。
-- `assets/`：文档图片。
-
-原始硬件资料和反汇编证据不放在文档目录，统一见 `../evidence/README.md`。
+硬件原理图、BOM、引脚与显示模块手册见 `../hardware/README.md`。

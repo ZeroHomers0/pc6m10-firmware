@@ -11,7 +11,7 @@ void delay_startup_settle(void) {
 
   for (i = 0; i < 6000; i++) {
     for (j = 0; j < 1000; j++) {
-      /* 原固件空转延时；volatile 防止 -Os 删除。 */
+      /* 空转延时循环；volatile 防止优化器删除循环。 */
     }
   }
 }
@@ -21,7 +21,7 @@ void delay_busy_loops(int loops) {
   int remaining_loops = loops * 50;
 
   while (remaining_loops != 0) {
-    /* 空编译屏障：保留原固件的软件延时循环，同时避免volatile栈读写改变时序。 */
+    /* 内存屏障：保留软件延时循环，避免编译器优化改变循环计数时序。 */
     __asm volatile("" ::: "memory");
     remaining_loops--;
   }
