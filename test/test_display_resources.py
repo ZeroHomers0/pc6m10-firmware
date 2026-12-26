@@ -93,8 +93,13 @@ def main():
 
     lcd = (fw.FIRMWARE_DIR / "src" / "drivers" / "lcd_resources.c").read_text(encoding="utf-8")
     assert 'ext_char8_map[] = "/GJKLQY"' in lcd
-    for code in ("0xd3ef", "0xd1d4", "0xd4f1", "0xcec4"):
+    for code in ("0xd3ef", "0xd1d4", "0xd4f1", "0xcec4", "0xcfd4", "0xcabe"):
         assert code in lcd, f"缺少语言页字形: {code}"
+    generated = (fw.FIRMWARE_DIR / "generated" / "ui_strings_zh_gbk.c").read_text(
+        encoding="utf-8"
+    )
+    assert r'"\xcf\xd4\xca\xbe\xd3\xef\xd1\xd4\xc9\xe8\xd6\xc3"' in generated
+    assert r'"\x39\x2e\xcf\xd4\xca\xbe\xd3\xef\xd1\xd4\xc9\xe8\xd6\xc3  "' in generated
     print(f"display resources ok: ui_str={len(entries)} english={len(english)} overrides={len(overrides)}")
     return 0
 

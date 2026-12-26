@@ -1,4 +1,4 @@
-/* 界面语言选择与文字映射接口。 */
+/* 界面显示语言设置与文字映射接口。 */
 #ifndef FIRMWARE_APP_LANGUAGE_H
 #define FIRMWARE_APP_LANGUAGE_H
 

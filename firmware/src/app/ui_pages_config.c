@@ -568,7 +568,7 @@ void ui_page_authentication(key_code_t key_code) {
   return;
 }
 
-/* 语言选择页面处理。 */
+/* 显示语言设置页面处理。 */
 void ui_page_language(key_code_t key_code) {
   if (key_code == KEY_UP || key_code == KEY_DOWN) {
     ui_item_index =
