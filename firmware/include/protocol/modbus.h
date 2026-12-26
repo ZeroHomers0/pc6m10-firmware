@@ -82,6 +82,28 @@ enum {
   MODBUS_WRITE_REGISTER_COUNT = MODBUS_REG_START_PHASE
 };
 
+/* Modbus 功能码及异常响应功能码（请求功能码高位置 1）。 */
+typedef enum {
+  MODBUS_FUNCTION_READ_HOLDING_REGISTERS = 0x03,
+  MODBUS_FUNCTION_WRITE_SINGLE_REGISTER = 0x06,
+  MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS = 0x10,
+  MODBUS_FUNCTION_EXCEPTION_FLAG = 0x80,
+  MODBUS_FUNCTION_READ_HOLDING_REGISTERS_EXCEPTION = 0x83,
+  MODBUS_FUNCTION_WRITE_SINGLE_REGISTER_EXCEPTION = 0x86,
+  MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS_EXCEPTION = 0x90
+} modbus_function_code_t;
+
+/* Modbus 异常响应中的异常码（响应第 3 字节）。 */
+typedef enum {
+  MODBUS_EXCEPTION_ILLEGAL_FUNCTION = 0x01,
+  MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS = 0x02,
+  MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE = 0x03,
+  MODBUS_EXCEPTION_SLAVE_DEVICE_FAILURE = 0x04
+} modbus_exception_code_t;
+
+/* 寄存器 16 位协议地址的高字节，固定对应 0x10xx 地址段。 */
+enum { MODBUS_REGISTER_ADDRESS_HIGH_BYTE = 0x10 };
+
 uint32_t modbus_read_register(uint32_t *out_value, uint32_t register_address);
 uint32_t modbus_write_registers(uint32_t *source_value, uint32_t register_address);
 void modbus_process_frame(int argument);

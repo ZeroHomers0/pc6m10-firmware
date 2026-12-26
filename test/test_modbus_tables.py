@@ -20,6 +20,14 @@ def parse_register_addresses(text):
     return addresses
 
 
+def parse_named_constants(text, prefix):
+    constants = {}
+    for name, value in re.findall(rf"({prefix}\w*)\s*=\s*0x([0-9A-Fa-f]+)", text):
+        assert name not in constants, f"重复常量名称: {name}"
+        constants[name] = int(value, 16)
+    return constants
+
+
 def parse_table(text, table_name, addresses):
     start = text.index(table_name)
     end = text.index("};", start)
@@ -45,9 +53,44 @@ def main():
     server_text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_server.c").read_text(encoding="utf-8")
 
     addresses = parse_register_addresses(header_text)
+    functions = parse_named_constants(header_text, "MODBUS_FUNCTION_")
+    exceptions = parse_named_constants(header_text, "MODBUS_EXCEPTION_")
+    address_high = parse_named_constants(header_text, "MODBUS_REGISTER_ADDRESS_HIGH_BYTE")
     read_table = parse_table(register_text, "modbus_read_register_table", addresses)
     write_table = parse_table(register_text, "modbus_write_register_table", addresses)
     memory = fw.parse_memory_map()
+
+    assert functions == {
+        "MODBUS_FUNCTION_READ_HOLDING_REGISTERS": 0x03,
+        "MODBUS_FUNCTION_WRITE_SINGLE_REGISTER": 0x06,
+        "MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS": 0x10,
+        "MODBUS_FUNCTION_EXCEPTION_FLAG": 0x80,
+        "MODBUS_FUNCTION_READ_HOLDING_REGISTERS_EXCEPTION": 0x83,
+        "MODBUS_FUNCTION_WRITE_SINGLE_REGISTER_EXCEPTION": 0x86,
+        "MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS_EXCEPTION": 0x90,
+    }
+    for request_name, response_name in (
+        (
+            "MODBUS_FUNCTION_READ_HOLDING_REGISTERS",
+            "MODBUS_FUNCTION_READ_HOLDING_REGISTERS_EXCEPTION",
+        ),
+        (
+            "MODBUS_FUNCTION_WRITE_SINGLE_REGISTER",
+            "MODBUS_FUNCTION_WRITE_SINGLE_REGISTER_EXCEPTION",
+        ),
+        (
+            "MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS",
+            "MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS_EXCEPTION",
+        ),
+    ):
+        assert functions[response_name] == functions[request_name] | 0x80
+    assert exceptions == {
+        "MODBUS_EXCEPTION_ILLEGAL_FUNCTION": 0x01,
+        "MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS": 0x02,
+        "MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE": 0x03,
+        "MODBUS_EXCEPTION_SLAVE_DEVICE_FAILURE": 0x04,
+    }
+    assert address_high == {"MODBUS_REGISTER_ADDRESS_HIGH_BYTE": 0x10}
 
     assert addresses["MODBUS_REG_VOLTAGE_CALIBRATION"] == 0x37
     assert addresses["MODBUS_REG_EMERGENCY_STOP"] == 0x38
@@ -88,6 +131,14 @@ def main():
     assert "register_address > MODBUS_REG_START_PHASE" in server_text
     assert "modbus_transfer_count > MODBUS_READ_REGISTER_COUNT" in server_text
     assert "register_count > MODBUS_WRITE_REGISTER_COUNT" in server_text
+
+    # 功能码、异常码与地址高字节不得退回裸十六进制。
+    assert not re.search(r"(?:rx_frame|tx_frame)\[[12]\]\s*(?:==|!=|=)\s*0x", server_text)
+    assert "rx_frame[1] + MODBUS_FUNCTION_EXCEPTION_FLAG" in server_text
+    assert "0x80" not in server_text
+    for name in list(functions) + list(exceptions):
+        assert name in server_text, f"modbus_server.c 未使用具名协议常量: {name}"
+    assert "MODBUS_REGISTER_ADDRESS_HIGH_BYTE" in server_text
 
     print(
         f"modbus tables ok: regs={len(addresses)} read={len(read_table)} "

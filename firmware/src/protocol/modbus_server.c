@@ -31,7 +31,8 @@ static void reload_active_pid_gains(void) {
   }
 }
 
-/* Modbus RTU 帧处理主函数：检查帧状态与从站地址，校验 CRC，并分发 0x03/0x06/0x10 功能码及异常应答。
+/* Modbus RTU 帧处理主函数：检查帧状态与从站地址，校验
+ * CRC，并分发读保持/写单/写多寄存器功能码及异常应答。
  */
 void modbus_process_frame(int arg) {
   volatile uint8_t *const frame_state = &modbus_frame_state;
@@ -65,10 +66,12 @@ void modbus_process_frame(int arg) {
     return;
   }
 
-  if (rx_frame[1] != 0x03 && rx_frame[1] != 0x06 && rx_frame[1] != 0x10) {
+  if (rx_frame[1] != MODBUS_FUNCTION_READ_HOLDING_REGISTERS &&
+      rx_frame[1] != MODBUS_FUNCTION_WRITE_SINGLE_REGISTER &&
+      rx_frame[1] != MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS) {
     tx_frame[0] = *slave_address;
-    tx_frame[1] = (uint8_t)(rx_frame[1] + 0x80);
-    tx_frame[2] = 0x01;
+    tx_frame[1] = (uint8_t)(rx_frame[1] + MODBUS_FUNCTION_EXCEPTION_FLAG);
+    tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_FUNCTION;
     frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
     tx_frame[3] = frame_crc & 0xff;
     tx_frame[4] = frame_crc >> 8;
@@ -86,8 +89,8 @@ void modbus_process_frame(int arg) {
   if (modbus_input_crc_copy[write_value - 1] != rx_frame[write_value - 1] ||
       modbus_input_crc_copy[write_value - 2] != rx_frame[write_value - 2]) {
     tx_frame[0] = *slave_address;
-    tx_frame[1] = (uint8_t)(rx_frame[1] + 0x80);
-    tx_frame[2] = 0x04;
+    tx_frame[1] = (uint8_t)(rx_frame[1] + MODBUS_FUNCTION_EXCEPTION_FLAG);
+    tx_frame[2] = MODBUS_EXCEPTION_SLAVE_DEVICE_FAILURE; /* CRC 校验失败 */
     frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
     tx_frame[3] = frame_crc & 0xff;
     tx_frame[4] = frame_crc >> 8;
@@ -95,10 +98,10 @@ void modbus_process_frame(int arg) {
     return;
   }
 
-  /* ================= 5) 0x06 写单寄存器（53 分支） ================= */
-  if (rx_frame[1] == 0x06) {
+  /* ================= 5) 写单寄存器（53 分支） ================= */
+  if (rx_frame[1] == MODBUS_FUNCTION_WRITE_SINGLE_REGISTER) {
 
-    if (rx_frame[2] != 0x10) {
+    if (rx_frame[2] != MODBUS_REGISTER_ADDRESS_HIGH_BYTE) {
       goto invalid_register_address;
     }
 
@@ -491,10 +494,10 @@ void modbus_process_frame(int arg) {
     default:
       goto invalid_register_address;
     }
-    /* 正常写响应：[地址,0x06,0x10,register_address,val_hi,val_lo,CRC16] */
+    /* 正常写响应：[地址,功能码,地址高字节,register_address,val_hi,val_lo,CRC16] */
     tx_frame[0] = *slave_address;
-    tx_frame[1] = 0x06;
-    tx_frame[2] = 0x10;
+    tx_frame[1] = MODBUS_FUNCTION_WRITE_SINGLE_REGISTER;
+    tx_frame[2] = MODBUS_REGISTER_ADDRESS_HIGH_BYTE;
     tx_frame[3] = rx_frame[3];
     tx_frame[4] = (uint8_t)(write_value >> 8);
     tx_frame[5] = (uint8_t)(write_value & 0xff);
@@ -513,20 +516,20 @@ void modbus_process_frame(int arg) {
     }
     return;
 
-  invalid_register_address: /* 非法寄存器地址 → 异常响应 [地址,0x86,0x02] */
+  invalid_register_address: /* 非法寄存器地址 → 异常响应 [地址,异常功能码,异常码] */
     tx_frame[0] = *slave_address;
-    tx_frame[1] = 0x86;
-    tx_frame[2] = 0x02;
+    tx_frame[1] = MODBUS_FUNCTION_WRITE_SINGLE_REGISTER_EXCEPTION;
+    tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
     frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
     tx_frame[3] = frame_crc & 0xff;
     tx_frame[4] = frame_crc >> 8;
     uart3_tx_byte(5);
     return;
 
-  invalid_register_value: /* 值越界 → 异常响应 [地址,0x86,0x03] */
+  invalid_register_value: /* 值越界 → 异常响应 [地址,异常功能码,异常码] */
     tx_frame[0] = *slave_address;
-    tx_frame[1] = 0x86;
-    tx_frame[2] = 0x03;
+    tx_frame[1] = MODBUS_FUNCTION_WRITE_SINGLE_REGISTER_EXCEPTION;
+    tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE;
     frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
     tx_frame[3] = frame_crc & 0xff;
     tx_frame[4] = frame_crc >> 8;
@@ -534,12 +537,12 @@ void modbus_process_frame(int arg) {
     return;
   }
 
-  /* ================= 6) 0x10 写多寄存器 ================= */
-  if (rx_frame[1] == 0x10) {
-    if (rx_frame[2] != 0x10) {
+  /* ================= 6) 写多寄存器 ================= */
+  if (rx_frame[1] == MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS) {
+    if (rx_frame[2] != MODBUS_REGISTER_ADDRESS_HIGH_BYTE) {
       tx_frame[0] = *slave_address;
-      tx_frame[1] = 0x90;
-      tx_frame[2] = 0x02;
+      tx_frame[1] = MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS_EXCEPTION;
+      tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
       frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
       tx_frame[3] = frame_crc & 0xff;
       tx_frame[4] = frame_crc >> 8;
@@ -551,8 +554,8 @@ void modbus_process_frame(int arg) {
     modbus_register_index = register_address - 1;
     if (register_address == 0 || register_address > MODBUS_REG_START_PHASE) {
       tx_frame[0] = *slave_address;
-      tx_frame[1] = 0x90;
-      tx_frame[2] = 0x02; /* 非法地址 */
+      tx_frame[1] = MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS_EXCEPTION;
+      tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS; /* 非法地址 */
       frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
       tx_frame[3] = frame_crc & 0xff;
       tx_frame[4] = frame_crc >> 8;
@@ -567,8 +570,8 @@ void modbus_process_frame(int arg) {
     if (register_count == 0 || register_count > MODBUS_WRITE_REGISTER_COUNT ||
         modbus_data_length != (register_count << 1)) {
       tx_frame[0] = *slave_address;
-      tx_frame[1] = 0x90;
-      tx_frame[2] = 0x03; /* 非法数量/字节数 */
+      tx_frame[1] = MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS_EXCEPTION;
+      tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE; /* 非法数量/字节数 */
       frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
       tx_frame[3] = frame_crc & 0xff;
       tx_frame[4] = frame_crc >> 8;
@@ -584,10 +587,10 @@ void modbus_process_frame(int arg) {
       modbus_data_offset = modbus_data_offset + 1;
       modbus_register_index = modbus_register_index + 1;
     }
-    /* 响应：[地址,0x10,0x10,起始reg,数量_hi,数量_lo,CRC16] */
+    /* 响应：[地址,功能码,地址高字节,起始reg,数量_hi,数量_lo,CRC16] */
     tx_frame[0] = *slave_address;
-    tx_frame[1] = 0x10;
-    tx_frame[2] = 0x10;
+    tx_frame[1] = MODBUS_FUNCTION_WRITE_MULTIPLE_REGISTERS;
+    tx_frame[2] = MODBUS_REGISTER_ADDRESS_HIGH_BYTE;
     tx_frame[3] = (uint8_t)register_address;
     tx_frame[4] = (uint8_t)(register_count >> 8);
     tx_frame[5] = (uint8_t)(register_count & 0xff);
@@ -598,12 +601,12 @@ void modbus_process_frame(int arg) {
     return;
   }
 
-  /* ================= 7) 0x03 读保持寄存器 ================= */
-  if (rx_frame[1] == 0x03) {
-    if (rx_frame[2] != 0x10) {
+  /* ================= 7) 读保持寄存器 ================= */
+  if (rx_frame[1] == MODBUS_FUNCTION_READ_HOLDING_REGISTERS) {
+    if (rx_frame[2] != MODBUS_REGISTER_ADDRESS_HIGH_BYTE) {
       tx_frame[0] = *slave_address;
-      tx_frame[1] = 0x83;
-      tx_frame[2] = 0x02;
+      tx_frame[1] = MODBUS_FUNCTION_READ_HOLDING_REGISTERS_EXCEPTION;
+      tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
       frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
       tx_frame[3] = frame_crc & 0xff;
       tx_frame[4] = frame_crc >> 8;
@@ -615,8 +618,8 @@ void modbus_process_frame(int arg) {
     modbus_register_index = register_address - 1;
     if (register_address == 0 || register_address > MODBUS_REG_OUTPUT_DIVISOR) {
       tx_frame[0] = *slave_address;
-      tx_frame[1] = 0x83;
-      tx_frame[2] = 0x02;
+      tx_frame[1] = MODBUS_FUNCTION_READ_HOLDING_REGISTERS_EXCEPTION;
+      tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_ADDRESS;
       frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
       tx_frame[3] = frame_crc & 0xff;
       tx_frame[4] = frame_crc >> 8;
@@ -629,8 +632,8 @@ void modbus_process_frame(int arg) {
     modbus_transfer_count = modbus_register_index + register_count;
     if (register_count == 0 || modbus_transfer_count > MODBUS_READ_REGISTER_COUNT) {
       tx_frame[0] = *slave_address;
-      tx_frame[1] = 0x83;
-      tx_frame[2] = 0x03;
+      tx_frame[1] = MODBUS_FUNCTION_READ_HOLDING_REGISTERS_EXCEPTION;
+      tx_frame[2] = MODBUS_EXCEPTION_ILLEGAL_DATA_VALUE;
       frame_crc = crc16_compute((uint8_t *)tx_frame, 3);
       tx_frame[3] = frame_crc & 0xff;
       tx_frame[4] = frame_crc >> 8;
@@ -638,7 +641,7 @@ void modbus_process_frame(int arg) {
       return;
     }
     tx_frame[0] = *slave_address;
-    tx_frame[1] = 0x03;
+    tx_frame[1] = MODBUS_FUNCTION_READ_HOLDING_REGISTERS;
     tx_frame[2] = (uint8_t)(register_count << 1);
 
     modbus_data_length = modbus_data_length + 3;
