@@ -1,6 +1,7 @@
 /* 人机界面状态机：页面导航、编辑、运行/停止控制与故障显示。 */
 
 #include "common/types.h"
+#include "common/constants.h"
 #include "memory/firmware_memory_map.h"
 #include "system/system.h"
 #include "bsp/gpio.h"
@@ -926,8 +927,8 @@ static void ui_page_calibration_result(key_code_t key_code) {
         }
         if (ui_item_index == 0xa) {
           (parameter_start_phase)++;
-          if (parameter_start_phase > 0xb4)
-            parameter_start_phase = 0xb4;
+          if (parameter_start_phase > OUTPUT_ANGLE_FULL_DEG)
+            parameter_start_phase = OUTPUT_ANGLE_FULL_DEG;
         }
       }
       if (key_code == KEY_UP || key_code == KEY_FAST_DOWN) {
@@ -1511,8 +1512,8 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
           break;
         case 8:
           (parameter_phase_limit)++;
-          if (parameter_phase_limit > 0xb4)
-            parameter_phase_limit = 0xb4;
+          if (parameter_phase_limit > OUTPUT_ANGLE_FULL_DEG)
+            parameter_phase_limit = OUTPUT_ANGLE_FULL_DEG;
           break;
         case 9:
           (parameter_master_slave_offset)++;
@@ -1546,8 +1547,8 @@ static void ui_page_basic_parameter_edit(key_code_t key_code) {
           break;
         case 15:
           (parameter_start_phase)++;
-          if (parameter_start_phase > 0xb4)
-            parameter_start_phase = 0xb4;
+          if (parameter_start_phase > OUTPUT_ANGLE_FULL_DEG)
+            parameter_start_phase = OUTPUT_ANGLE_FULL_DEG;
           break;
         }
       }

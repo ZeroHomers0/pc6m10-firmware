@@ -1,6 +1,7 @@
 /* 参数系统：EEPROM 双银行加载、默认值回写与 live→EEPROM 同步。 */
 
 #include "common/types.h"
+#include "common/constants.h"
 #include "memory/firmware_memory_map.h"
 #include "drivers/i2c.h"
 #include "app/parameters.h"
@@ -15,7 +16,7 @@ void parameters_load_config(void) {
   read_high = 0;
   i2c_read_reg(&read_low, EEPROM_REG_BANK_A_MAGIC_FIRST);
   i2c_read_reg(&read_high, EEPROM_REG_BANK_A_MAGIC_SECOND);
-  if (((char)read_low == 'U') || ((char)read_high == 'U')) {
+  if (((char)read_low == EEPROM_MAGIC_BANK_A) || ((char)read_high == EEPROM_MAGIC_BANK_A)) {
     i2c_read_reg(&read_low, EEPROM_REG_CONTROL_MODE);
     config_bank_a_control_mode = (char)read_low;
     i2c_read_reg(&read_low, EEPROM_REG_TRANSFORMER_RATIO);
@@ -185,12 +186,12 @@ void parameters_load_config(void) {
     i2c_write_reg((char)default_runtime_minutes, EEPROM_REG_RUNTIME_MINUTES + 1);
     i2c_write_reg(default_runtime_total >> 8, EEPROM_REG_RUNTIME_TOTAL);
     i2c_write_reg((char)default_runtime_total, EEPROM_REG_RUNTIME_TOTAL + 1);
-    i2c_write_reg(0x55, EEPROM_REG_BANK_A_MAGIC_FIRST);
-    i2c_write_reg(0x55, EEPROM_REG_BANK_A_MAGIC_SECOND);
+    i2c_write_reg(EEPROM_MAGIC_BANK_A, EEPROM_REG_BANK_A_MAGIC_FIRST);
+    i2c_write_reg(EEPROM_MAGIC_BANK_A, EEPROM_REG_BANK_A_MAGIC_SECOND);
   }
   i2c_read_reg(&read_low, EEPROM_REG_BANK_B_MAGIC_FIRST);
   i2c_read_reg(&read_high, EEPROM_REG_BANK_B_MAGIC_SECOND);
-  if (((char)read_low == 'f') || ((char)read_high == 'f')) {
+  if (((char)read_low == EEPROM_MAGIC_BANK_B) || ((char)read_high == EEPROM_MAGIC_BANK_B)) {
     i2c_read_reg(&read_low, EEPROM_REG_EMERGENCY_STOP);
     config_bank_b_emergency_stop = (char)read_low;
     i2c_read_reg(&read_low, EEPROM_REG_FEEDBACK_MODE);
@@ -271,8 +272,8 @@ void parameters_load_config(void) {
     i2c_write_reg((char)config_bank_b_auth_status, EEPROM_REG_AUTH_STATUS + 1);
     i2c_write_reg(config_bank_b_state_code >> 8, EEPROM_REG_STATE_CODE);
     i2c_write_reg((char)config_bank_b_state_code, EEPROM_REG_STATE_CODE + 1);
-    i2c_write_reg(0x66, EEPROM_REG_BANK_B_MAGIC_FIRST);
-    i2c_write_reg(0x66, EEPROM_REG_BANK_B_MAGIC_SECOND);
+    i2c_write_reg(EEPROM_MAGIC_BANK_B, EEPROM_REG_BANK_B_MAGIC_FIRST);
+    i2c_write_reg(EEPROM_MAGIC_BANK_B, EEPROM_REG_BANK_B_MAGIC_SECOND);
   }
   /* —— shadow→live 拷贝（银行 B 默认区 → 活动参数区）—— */
   parameter_control_mode = config_bank_a_control_mode;

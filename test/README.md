@@ -17,6 +17,7 @@ python test/run_tests.py
 | `test_firmware_behavior.py` | GPIO 输出、输入联锁、显示字符串解析、PID 节流/钳位 |
 | `test_memory_map.py` | 固定内存映射定义与 EEPROM 参数表宽度/地址一致性 |
 | `test_modbus_tables.py` | Modbus 读写寄存器描述表与内存映射一致性 |
+| `test_modbus_behavior.py` | Modbus 帧读写、异常响应、CRC 校验与帧门控行为 |
 | `test_display_resources.py` | 中文/英文显示字符串资源、长度与翻译覆盖 |
 | `test_source_contract.py` | 源码目录结构、格式与术语约束、硬件参考资料存在性 |
 | `support/firmware_runner.py` | 公共 ELF 加载、符号解析与函数调用辅助 |

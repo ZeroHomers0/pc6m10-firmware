@@ -11,6 +11,42 @@
 #include "protocol/modbus.h"
 #include "app/parameters.h"
 
+/* Modbus 单寄存器写入的有效值范围（均为闭区间端点）。 */
+enum {
+  MODBUS_CONTROL_MODE_MAX = 2,
+  MODBUS_PARAMETER_RANGE_MIN = 10,
+  MODBUS_PARAMETER_RANGE_MAX = 6000,
+  MODBUS_TIME_MAX = 200,
+  MODBUS_ANGLE_MAX = 180,
+  MODBUS_MASTER_SLAVE_OFFSET_MIN = 40,
+  MODBUS_MASTER_SLAVE_OFFSET_MAX = 160,
+  MODBUS_CONTROL_METHOD_MAX = 2,
+  MODBUS_START_MODE_MAX = 1,
+  MODBUS_PHASE_LOSS_ENABLE_MAX = 1,
+  MODBUS_PHASE_BALANCE_MAX = 60,
+  MODBUS_PID_PROFILE_MIN = 1,
+  MODBUS_PID_PROFILE_MAX = 4,
+  MODBUS_PID_GAIN_MIN = 1,
+  MODBUS_PID_GAIN_MAX = 128,
+  MODBUS_PHASE_CALIB_MIN = 2,
+  MODBUS_PHASE_CALIB_MAX = 199,
+  MODBUS_CALIBRATION_MIN = 3500,
+  MODBUS_CALIBRATION_MAX = 4500,
+  MODBUS_FREQUENCY_REFERENCE_MAX = 1000,
+  MODBUS_SLAVE_ADDRESS_MIN = 1,
+  MODBUS_SLAVE_ADDRESS_MAX = 247,
+  MODBUS_BAUD_INDEX_MAX = 7,
+  MODBUS_FRAME_MODE_MAX = 3,
+  MODBUS_COMMUNICATION_DETECTION_MAX = 1,
+  MODBUS_EMERGENCY_STOP_MAX = 2,
+  MODBUS_AUXILIARY_MODE_MAX = 2,
+  MODBUS_FEEDBACK_MODE_MAX = 1,
+  MODBUS_INPUT_MODE_MAX = 1,
+  MODBUS_OUTPUT_PHASE_MAX = 1,
+  MODBUS_REMOTE_ENABLE_MAX = 100,
+  MODBUS_RUN_STOP_STATE_MAX = 1
+};
+
 /* 根据当前 PID 曲线组重新加载两个活动增益参数。 */
 static void reload_active_pid_gains(void) {
   if (parameter_pid_profile == 1) {
@@ -115,162 +151,163 @@ void modbus_process_frame(int arg) {
     write_value = ((uint32_t)rx_frame[4] << 8) | (uint32_t)rx_frame[5];
     *write_value_cache = write_value;
     switch (rx_frame[3]) {
-    case MODBUS_REG_CONTROL_MODE: /* 控制方式（uint8_t 参数，值<3） */
-      if (write_value >= 3) {
+    case MODBUS_REG_CONTROL_MODE: /* 控制方式（uint8_t 参数，0..2） */
+      if (write_value > MODBUS_CONTROL_MODE_MAX) {
         goto invalid_register_value;
       }
       parameter_control_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_VOLTAGE_RANGE:
-      if (write_value > 6000 || write_value <= 9) {
+      if (write_value < MODBUS_PARAMETER_RANGE_MIN || write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_voltage_range = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_RANGE:
-      if (write_value > 6000 || write_value <= 9) {
+      if (write_value < MODBUS_PARAMETER_RANGE_MIN || write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_current_range = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_TRANSFORMER_RATIO:
-      if (write_value > 6000 || write_value <= 9) {
+      if (write_value < MODBUS_PARAMETER_RANGE_MIN || write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_transformer_ratio = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_VOLTAGE_LIMIT:
-      if (write_value > 6000 || write_value <= 9) {
+      if (write_value < MODBUS_PARAMETER_RANGE_MIN || write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_voltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_LIMIT:
-      if (write_value > 6000 || write_value <= 9) {
+      if (write_value < MODBUS_PARAMETER_RANGE_MIN || write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_current_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_SOFT_START_TIME:
-      if (write_value >= 201) {
+      if (write_value > MODBUS_TIME_MAX) {
         goto invalid_register_value;
       }
       parameter_soft_start_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_SOFT_STOP_TIME:
-      if (write_value >= 201) {
+      if (write_value > MODBUS_TIME_MAX) {
         goto invalid_register_value;
       }
       parameter_soft_stop_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PHASE_LIMIT:
-      if (write_value >= 181) {
+      if (write_value > MODBUS_ANGLE_MAX) {
         goto invalid_register_value;
       }
       parameter_phase_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_MASTER_SLAVE_OFFSET:
-      if (write_value >= 161 || write_value <= 39) {
+      if (write_value < MODBUS_MASTER_SLAVE_OFFSET_MIN ||
+          write_value > MODBUS_MASTER_SLAVE_OFFSET_MAX) {
         goto invalid_register_value;
       }
       parameter_master_slave_offset = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CONTROL_METHOD:
-      if (write_value >= 3) {
+      if (write_value > MODBUS_CONTROL_METHOD_MAX) {
         goto invalid_register_value;
       }
       parameter_control_method = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_START_MODE:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_START_MODE_MAX) {
         goto invalid_register_value;
       }
       parameter_start_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_OVERVOLTAGE_LIMIT:
-      if (write_value >= 6001) {
+      if (write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_overvoltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_OVERVOLTAGE_TIME:
-      if (write_value >= 201) {
+      if (write_value > MODBUS_TIME_MAX) {
         goto invalid_register_value;
       }
       parameter_overvoltage_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_UNDERVOLTAGE_LIMIT:
-      if (write_value >= 6001) {
+      if (write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_undervoltage_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_UNDERVOLTAGE_TIME:
-      if (write_value >= 201) {
+      if (write_value > MODBUS_TIME_MAX) {
         goto invalid_register_value;
       }
       parameter_undervoltage_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_IF_OVERLOAD_LIMIT:
-      if (write_value >= 6001) {
+      if (write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_if_overload_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_IF_OVERLOAD_TIME:
-      if (write_value >= 201) {
+      if (write_value > MODBUS_TIME_MAX) {
         goto invalid_register_value;
       }
       parameter_if_overload_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CT_OVERLOAD_LIMIT:
-      if (write_value >= 6001) {
+      if (write_value > MODBUS_PARAMETER_RANGE_MAX) {
         goto invalid_register_value;
       }
       parameter_ct_overload_limit = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CT_OVERLOAD_TIME:
-      if (write_value >= 201) {
+      if (write_value > MODBUS_TIME_MAX) {
         goto invalid_register_value;
       }
       parameter_ct_overload_time = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PHASE_LOSS_ENABLE:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_PHASE_LOSS_ENABLE_MAX) {
         goto invalid_register_value;
       }
       parameter_phase_loss_enable = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PHASE_BALANCE:
-      if (write_value >= 61) {
+      if (write_value > MODBUS_PHASE_BALANCE_MAX) {
         goto invalid_register_value;
       }
       parameter_phase_balance = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PID_PROFILE: /* PID 曲线组（1..4）+ 对应增益组复制到活动槽 */
-      if (write_value >= 5 || write_value == 0) {
+      if (write_value < MODBUS_PID_PROFILE_MIN || write_value > MODBUS_PID_PROFILE_MAX) {
         goto invalid_register_value;
       }
       parameter_pid_profile = (uint8_t)write_value;
@@ -278,7 +315,7 @@ void modbus_process_frame(int arg) {
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PID_PROFILE4_GAIN_A: /* 第4组增益1（1..128）；重装当前组两个活动增益 */
-      if (write_value >= 129 || write_value == 0) {
+      if (write_value < MODBUS_PID_GAIN_MIN || write_value > MODBUS_PID_GAIN_MAX) {
         goto invalid_register_value;
       }
       parameter_profile4_gain_a = (uint8_t)write_value;
@@ -286,7 +323,7 @@ void modbus_process_frame(int arg) {
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PID_PROFILE4_GAIN_B: /* 第4组增益2（1..128）；重装当前组两个活动增益 */
-      if (write_value >= 129 || write_value == 0) {
+      if (write_value < MODBUS_PID_GAIN_MIN || write_value > MODBUS_PID_GAIN_MAX) {
         goto invalid_register_value;
       }
       parameter_profile4_gain_b = (uint8_t)write_value;
@@ -294,28 +331,28 @@ void modbus_process_frame(int arg) {
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_PHASE_CALIB:
-      if (write_value >= 200 || write_value <= 1) {
+      if (write_value < MODBUS_PHASE_CALIB_MIN || write_value > MODBUS_PHASE_CALIB_MAX) {
         goto invalid_register_value;
       }
       parameter_phase_calib = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_CALIBRATION_A_ALIAS:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_current_calibration_a = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_CALIBRATION_B_ALIAS:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_current_calibration_b = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_CALIBRATION_C_ALIAS:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_current_calibration_c = write_value;
@@ -361,119 +398,119 @@ void modbus_process_frame(int arg) {
       }
       break;
     case MODBUS_REG_RUN_STOP_STATE:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_RUN_STOP_STATE_MAX) {
         goto invalid_register_value;
       }
       run_stop_state = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_OUTPUT_REFERENCE: /* 单写路径写入 frequency_reference */
-      if (write_value > 1000) {
+      if (write_value > MODBUS_FREQUENCY_REFERENCE_MAX) {
         goto invalid_register_value;
       }
       frequency_reference = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_SLAVE_ADDRESS:
-      if (write_value >= 248 || write_value == 0) {
+      if (write_value < MODBUS_SLAVE_ADDRESS_MIN || write_value > MODBUS_SLAVE_ADDRESS_MAX) {
         goto invalid_register_value;
       }
       *slave_address = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_BAUD_INDEX:
-      if (write_value >= 8) {
+      if (write_value > MODBUS_BAUD_INDEX_MAX) {
         goto invalid_register_value;
       }
       communication_baud_index = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_FRAME_MODE:
-      if (write_value >= 4) {
+      if (write_value > MODBUS_FRAME_MODE_MAX) {
         goto invalid_register_value;
       }
       communication_frame_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_COMMUNICATION_DETECTION:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_COMMUNICATION_DETECTION_MAX) {
         goto invalid_register_value;
       }
       communication_detection = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_CALIBRATION_A:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_current_calibration_a = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_CALIBRATION_B:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_current_calibration_b = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_CURRENT_CALIBRATION_C:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_current_calibration_c = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_FIELD_CALIBRATION:
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_field_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_VOLTAGE_CALIBRATION: /* 电压校准参数 */
-      if (write_value >= 4501 || write_value <= 3499) {
+      if (write_value < MODBUS_CALIBRATION_MIN || write_value > MODBUS_CALIBRATION_MAX) {
         goto invalid_register_value;
       }
       parameter_voltage_calibration = write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_EMERGENCY_STOP:
-      if (write_value >= 3) {
+      if (write_value > MODBUS_EMERGENCY_STOP_MAX) {
         goto invalid_register_value;
       }
       parameter_emergency_stop = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_AUXILIARY_MODE:
-      if (write_value >= 3) {
+      if (write_value > MODBUS_AUXILIARY_MODE_MAX) {
         goto invalid_register_value;
       }
       parameter_auxiliary_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_FEEDBACK_MODE:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_FEEDBACK_MODE_MAX) {
         goto invalid_register_value;
       }
       parameter_feedback_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_INPUT_MODE:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_INPUT_MODE_MAX) {
         goto invalid_register_value;
       }
       parameter_input_mode = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_OUTPUT_PHASE:
-      if (write_value >= 2) {
+      if (write_value > MODBUS_OUTPUT_PHASE_MAX) {
         goto invalid_register_value;
       }
       parameter_output_phase = (uint8_t)write_value;
       parameters_sync_to_eeprom();
       break;
-    case MODBUS_REG_REMOTE_ENABLE: /* 远程使能：值<101；非 0 → bsp_gpio_p0_20_set(1)，0 → (0) */
-      if (write_value >= 101) {
+    case MODBUS_REG_REMOTE_ENABLE: /* 远程使能：值<=100；非 0 → bsp_gpio_p0_20_set(1)，0 → (0) */
+      if (write_value > MODBUS_REMOTE_ENABLE_MAX) {
         goto invalid_register_value;
       }
       if (write_value != 0) {
@@ -485,7 +522,7 @@ void modbus_process_frame(int arg) {
       parameters_sync_to_eeprom();
       break;
     case MODBUS_REG_START_PHASE:
-      if (write_value >= 181) {
+      if (write_value > MODBUS_ANGLE_MAX) {
         goto invalid_register_value;
       }
       parameter_start_phase = write_value;

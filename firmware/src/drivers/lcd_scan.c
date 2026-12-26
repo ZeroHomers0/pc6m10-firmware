@@ -192,13 +192,13 @@ void TIMER1_IRQHandler(void) {
   output_scan_counter = output_scan_counter + '\x01';
   if ((uint32_t)(uint8_t)*scan_counter_ptr == ((uint8_t)*scan_counter_ptr / 0x28) * 0x28) {
     if (output_frequency == '2') {
-      TIMER1->MR0 = 0x488;
+      TIMER1->MR0 = TIMER1_MR0_50HZ;
     }
     if (output_frequency == '<') {
-      TIMER1->MR0 = 0x261;
+      TIMER1->MR0 = TIMER1_MR0_60HZ;
     }
   } else {
-    TIMER1->MR0 = 0x36;
+    TIMER1->MR0 = OUTPUT_TRIGGER_WINDOW;
   }
   if ((uint8_t)output_scan_counter < 0xf1) {
     TIMER1->TCR = 1;

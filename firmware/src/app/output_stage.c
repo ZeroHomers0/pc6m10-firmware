@@ -15,7 +15,8 @@ static void output_check_overvoltage(void) {
     output_overvoltage_counter = 0;
   } else {
     output_overvoltage_counter = output_overvoltage_counter + 1;
-    if ((uint32_t)parameter_overvoltage_time * 0x32 < output_overvoltage_counter) {
+    if ((uint32_t)parameter_overvoltage_time * OUTPUT_PROTECTION_TIME_SCALE <
+        output_overvoltage_counter) {
       output_overvoltage_counter = 0;
       output_fault_flags = output_fault_flags | FAULT_OVERVOLTAGE; /* 过压故障标志 */
     }
@@ -27,7 +28,8 @@ static void output_check_undervoltage(void) {
     output_undervoltage_counter = 0;
   } else {
     output_undervoltage_counter = output_undervoltage_counter + 1;
-    if ((uint32_t)parameter_undervoltage_time * 0x32 < output_undervoltage_counter) {
+    if ((uint32_t)parameter_undervoltage_time * OUTPUT_PROTECTION_TIME_SCALE <
+        output_undervoltage_counter) {
       output_undervoltage_counter = 0;
       output_fault_flags = output_fault_flags | FAULT_UNDERVOLTAGE; /* 欠压故障标志 */
     }
@@ -42,7 +44,8 @@ static void output_check_phase_imbalance(void) {
       output_phase_imbalance_counter = 0;
     }
     if ((parameter_if_overload_limit <= adc_field_output) &&
-        ((uint32_t)parameter_if_overload_time * 0x32 < output_phase_imbalance_counter)) {
+        ((uint32_t)parameter_if_overload_time * OUTPUT_PROTECTION_TIME_SCALE <
+         output_phase_imbalance_counter)) {
       output_fault_flags = output_fault_flags | FAULT_PHASE_IMBALANCE;
     }
     if (((parameter_if_overload_limit * 0xf) / 10 < adc_field_output) &&
@@ -83,11 +86,12 @@ void output_stage(void) {
       (output_tick_counter = output_tick_counter + 1, 9 < *scheduler_tick_ptr)) {
     *scheduler_tick_ptr = 0;
     working_word_ptr = &output_trigger_angle;
-    output_trigger_angle = 0xb4 - parameter_start_phase; /* 触发角 = 180° - 当前角 */
+    output_trigger_angle =
+        OUTPUT_ANGLE_FULL_DEG - parameter_start_phase; /* 触发角 = 180° - 当前角 */
     if (*working_word_ptr == 0) {
       *working_word_ptr = 1;
     }
-    output_trigger_period = 0xb4 - parameter_phase_limit;
+    output_trigger_period = OUTPUT_ANGLE_FULL_DEG - parameter_phase_limit;
     if (parameter_output_mode == '\0') {
       output_soft_start_state = 0;
       if (parameter_control_mode == '\0') {
@@ -135,7 +139,7 @@ void output_stage(void) {
           output_ramp_counter = /* 触发步进 = (OUTPUT_TRIGGER_PERIOD-角*6333/100)/50/除数 */
               (int)(((uint64_t)(OUTPUT_TRIGGER_PERIOD -
                                 (uint32_t)(output_trigger_angle * OUTPUT_ANGLE_SCALE_X100) / 100) /
-                     0x32) /
+                     OUTPUT_FREQUENCY_DIVISOR) /
                     (uint64_t)parameter_soft_start_time);
           output_ramp_value = output_ramp_value + *working_word_ptr;
           if (output_limit_status == '\0') {
@@ -172,7 +176,7 @@ void output_stage(void) {
           if ((adc_field_output < parameter_current_limit) ||
               (output_reference_average <= adc_voltage_output)) {
             output_state_aux_b = output_state_aux_b + 1;
-            if (0x32 < *working_value_ptr) {
+            if (OUTPUT_STABILITY_THRESHOLD < *working_value_ptr) {
               *working_value_ptr = 0;
               output_state_aux_a = 2;
               adc_voltage_output_scaled = adc_voltage_output_scaled;
@@ -292,7 +296,7 @@ void output_stage(void) {
           output_ramp_counter =
               (int)(((uint64_t)(OUTPUT_TRIGGER_PERIOD -
                                 (uint32_t)(output_lower_limit * OUTPUT_ANGLE_SCALE_X100) / 100) /
-                     0x32) /
+                     OUTPUT_FREQUENCY_DIVISOR) /
                     (uint64_t)parameter_soft_start_time);
           output_ramp_value = output_ramp_value + *working_word_ptr;
           if (output_limit_status == '\0') {
@@ -328,7 +332,7 @@ void output_stage(void) {
           if ((adc_voltage_output < parameter_voltage_limit) ||
               (output_reference_average <= adc_field_output)) {
             output_state_aux_b = output_state_aux_b + 1;
-            if (0x32 < *working_value_ptr) {
+            if (OUTPUT_STABILITY_THRESHOLD < *working_value_ptr) {
               *working_value_ptr = 0;
               output_state_aux_a = 2;
               adc_field_output_scaled = adc_field_output_scaled;
@@ -450,7 +454,7 @@ void output_stage(void) {
           output_ramp_counter =
               (int)(((uint64_t)(OUTPUT_TRIGGER_PERIOD -
                                 (uint32_t)(output_lower_limit * OUTPUT_ANGLE_SCALE_X100) / 100) /
-                     0x32) /
+                     OUTPUT_FREQUENCY_DIVISOR) /
                     (uint64_t)parameter_soft_start_time);
           output_ramp_value = output_ramp_value + *working_word_ptr;
           if (output_limit_status == '\0') {
@@ -527,7 +531,7 @@ void output_stage(void) {
         *(volatile int *)&output_ramp_counter =
             (int)(((uint64_t)(OUTPUT_TRIGGER_PERIOD -
                               (uint32_t)(output_lower_limit * OUTPUT_ANGLE_SCALE_X100) / 100) /
-                   0x32) /
+                   OUTPUT_FREQUENCY_DIVISOR) /
                   (uint64_t)parameter_soft_stop_time);
         if (*(volatile uint32_t *)ramp_counter_ptr < *(volatile uint32_t *)&output_ramp_value) {
           *(volatile uint32_t *)&output_run_state = 4;
@@ -631,11 +635,11 @@ static void output_process_phase_interrupt(void) {
   if (9 < (uint8_t)*work_ptr) {
     *work_ptr = 0;
     if ((0x60 < (uint8_t)system_phase_counter) && ((uint8_t)system_phase_counter < 0x68)) {
-      output_frequency = 0x32; /* '2' = 50Hz 档 */
+      output_frequency = '2'; /* '2' = 50Hz 档 */
       *(volatile uint32_t *)&output_hold_counter = 0;
     }
     if ((0x51 < (uint8_t)system_phase_counter) && ((uint8_t)system_phase_counter < 0x56)) {
-      output_frequency = 0x3c; /* '<' = 60Hz 档 */
+      output_frequency = '<'; /* '<' = 60Hz 档 */
       *(volatile uint32_t *)&output_hold_counter = 0;
     }
     work_ptr = &output_hold_counter_byte;
@@ -684,7 +688,7 @@ static void output_process_phase_interrupt(void) {
   }
   if (((*(volatile uint32_t *)&output_run_state < 2) ||
        (7 < *(volatile uint32_t *)&output_run_state)) ||
-      ((*(volatile int *)&output_fault_flags != 0 || ((uint8_t)output_frequency < 0x32)))) {
+      ((*(volatile int *)&output_fault_flags != 0 || ((uint8_t)output_frequency < '2')))) {
     board_outputs_set_safe(); /* 非法态/停机 → 复位输出 */
   } else {
     /* —— 输出预置：根据 freq_hz + out_phase 计算触发参数 —— */
@@ -819,7 +823,7 @@ void TIMER2_IRQHandler(void) {
   output_scan_counter = 0;
   TIMER1->TCR = 2;
   TIMER1->IR = 0xff;
-  TIMER1->MR0 = 0x36; /* MR0=0x36 触发周期 */
+  TIMER1->MR0 = OUTPUT_TRIGGER_WINDOW; /* 触发窗口 */
   TIMER1->TCR = 1;
   return;
 }
