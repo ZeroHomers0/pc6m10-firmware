@@ -2,7 +2,7 @@
 import sys,json,re,struct,hashlib,collections
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 from software_ab_support import *
 from test_main_software_chain import old_map,DISPLAY12
 from capstone import Cs,CS_ARCH_ARM,CS_MODE_THUMB
@@ -23,7 +23,7 @@ def main():
     assert V.ORIGINAL[lo_base:lo_base+256]==bytes(v&255 for v in table)
     assert V.ORIGINAL[hi_base:hi_base+256]==bytes(v>>8 for v in table)
     cs=Cs(CS_ARCH_ARM,CS_MODE_THUMB);cs.detail=True
-    crc=old_map()['crc16'];refs=[]
+    crc=old_map()['crc16_compute'];refs=[]
     for ins in cs.disasm(V.ORIGINAL[crc:crc+0x30],crc):
         for op in ins.operands:
             if op.type==ARM_OP_MEM and op.mem.base==ARM_REG_PC:
@@ -59,8 +59,8 @@ def main():
     lookup=old_map()
     if IS12:
         lookup.update({n:a for a,n in DISPLAY12.items()})
-        lookup.update({'main':0x5cc,'lcd_ctrl_line':0x766,'disp_data':0x8a4,'disp_cmd':0x8fa,
-                       'disp_render_char16':0xbea,'disp_digit':0xd44,'disp_decimal1':0x14a6,'freq_adjust_sync':0xa856})
+        lookup.update({'main':0x5cc,'lcd_backlight_set':0x766,'display_write_data':0x8a4,'display_write_command':0x8fa,
+                       'display_draw_char16':0xbea,'display_draw_digit':0xd44,'display_draw_decimal1':0x14a6,'frequency_adjust_process':0xa856})
     mapping={a:n for n,a in lookup.items()}
     runtime={0xcc,0x180,0x184,0x188,0x19a,0x1c4,0x2ee,
              *( (0x11178,0x111c4,0x111cc) if IS12 else (0x10fd4,0x11020,0x11028))}

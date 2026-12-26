@@ -139,17 +139,17 @@ def classify(val):
     return "const"
 
 # 值覆盖白名单（启发式无法区分"flash 地址初值"与"纯数值常量"时手判）。
-# DAT_0000149c：初值 0x186A0=100000 是 disp_number 的十万位位权除数（02_lcd 除/
+# DAT_0000149c：初值 0x186A0=100000 是 display_draw_uint6 的十万位位权除数（02_lcd 除/
 #   比较语义），不是 flash 地址 → 必须 value；has_offset_arith 曾误判 ptr_word。
 FORCE_VALUE = {"DAT_0000149c"}
 # 字节指针覆盖白名单：被赋给 `undefined *` 后按字节偏移解引用（puVar+off = +off 字节）。
-# PTR_DAT_0000e988：FIO 池基址 0x2009C000，09 pin_config 全部按字节偏移访问
+# PTR_DAT_0000e988：FIO 池基址 0x2009C000，09 board_pins_configure 全部按字节偏移访问
 #   （puVar1+0x1c=FIO0CLR、+0x18=FIO0SET、+0x40=FIO2DIR、+0x58=FIO2SET）；
 #   启发式只看 `*(uint *)PTR_DAT_xxx` 判 value，实为 undefined*/byte* 基址 → 必须 ptr_byte。
 # 其余 PTR_DAT_0000fbd0/fbd4/1000c/10030/10034/10454/10640 同理（09 TIMER1 ISR/
 #   EINT/TIMER2 基址，全部 `*(type *)(base + off)` 字节偏移 + 赋给 undefined*）。
 # DAT_00000748/750/a4（01 主控状态）：0x10000748=认证重试计数（<3/自增）、
-#   0x10000750=锁机标志（0/1）、0x100007A4=input_code（input_scan_state 返回
+#   0x10000750=锁机标志（0/1）、0x100007A4=input_code（input_scan 返回
 #   undefined1，1 字节）→ 反编译上下文确证字节变量，必须 ptr_byte（否则 *DAT_x=val
 #   写 4 字节会污染相邻 SRAM 变量）。0x1000078C 宽度未定，暂不强制。
 FORCE_PTR_BYTE = {"PTR_DAT_0000e988", "PTR_DAT_0000fbd0", "PTR_DAT_0000fbd4",

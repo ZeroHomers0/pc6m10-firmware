@@ -2,7 +2,7 @@
 import sys,json,hashlib,importlib,argparse
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 from software_ab_support import *
 
 def main():

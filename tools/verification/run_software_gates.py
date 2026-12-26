@@ -23,7 +23,7 @@ def main():
         assert bash,'找不到Git Bash/bash'
         result=subprocess.run([bash,'firmware/build.sh'],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         (out/'build.log').write_bytes(result.stdout);assert result.returncode==0,'构建失败，见build.log'
-    paths=[ROOT/'firmware'/n for n in ('firmware.bin','firmware.elf','firmware.map')]
+    paths=[ROOT/'firmware'/'build'/n for n in ('firmware.bin','firmware.elf','firmware.map')]
     assert all(p.exists() for p in paths),'须先构建同批ELF/BIN/map'
     baseline={p.relative_to(ROOT).as_posix():sha(p) for p in paths};baseline[golden.name]=sha(golden)
     inputs={}
@@ -35,7 +35,7 @@ def main():
               ('backlight_custom','tools/verification/verify_backlight_timeout'+suffix+'.py',[]),
               ('startup_adaptation','tools/verification/verify_startup_adaptation_contract.py',[]),
               ('negative_controls','tools/audit/branch_gap_negative_controls.py',[])]
-    if a.extended:commands.append(('extended_sequences','test/emulation/test_cross_module_event_sequences.py',['--audit']))
+    if a.extended:commands.append(('extended_sequences','test/equivalence/test_cross_module_event_sequences.py',['--audit']))
     rows=[];success=False
     try:
         for name,entry,args in commands:
@@ -50,7 +50,7 @@ def main():
             assert result.returncode==0,('门禁失败',name,str(log))
             loaded=json.loads(record.read_text(encoding='utf-8'));row['loads']=loaded['loads']
             assert loaded['exit_code']==0 and loaded['original_sha256']==baseline[golden.name]
-            assert loaded['firmware_sha256']==baseline['firmware/firmware.bin']
+            assert loaded['firmware_sha256']==baseline['firmware/build/firmware.bin']
             if name not in ('menu_custom',):assert loaded['loads']['original_BIN'] and (loaded['loads']['current_BIN'] or loaded['loads']['current_ELF_sections']),'未实际双机执行'
             for f,h in {**baseline,**inputs}.items():assert sha(ROOT/f)==h,('执行后源码/镜像发生变化',f)
             print('SOFTWARE_GATE',name,'PASS',row['loads'],flush=True)

@@ -470,7 +470,7 @@ add_table(["顺序", "动作", "说明"], [
     ["2", "SystemInit", "配置振荡器、PLL、电源和外设时钟。"],
     ["3", "GPIO/LCD/输入", "配置引脚复用、LCD、输入方向和初始电平。"],
     ["4", "TIMER0/I2C/ADC", "建立系统节拍、参数总线和模拟量采样。"],
-    ["5", "load_config", "从 EEPROM 装载配置并生成运行态派生值。"],
+    ["5", "parameters_load_config", "从 EEPROM 装载配置并生成运行态派生值。"],
     ["6", "输出与中断", "初始化 TIMER1/TIMER2、EINT1-3、UART3 和输出安全态。"],
     ["7", "显示与看门狗", "显示启动界面并启用 WDT。"],
     ["8", "main loop", "进入按 TIMER0 节拍驱动的永久循环。"],
@@ -502,32 +502,32 @@ add_p("触发输出具有硬件极性约束。软件的统一封锁函数将全�
 
 heading("4  模块详细设计", 1)
 modules = [
-    ("01_startup.c", "系统启动与调度", "时钟、WDT、TIMER0、main 初始化序列和周期主循环"),
-    ("02_lcd_display.c", "显示驱动", "LCD GPIO、命令/数据总线、字符、数字、反显和固定页面"),
-    ("03_input_debounce.c", "输入与消抖", "编码器、RUN/STOP、急停、复位、外故障和联锁输入"),
+    ("src/app/main.c", "系统启动与调度", "时钟、WDT、TIMER0、main 初始化序列和周期主循环"),
+    ("src/drivers/lcd.c", "显示驱动", "LCD GPIO、命令/数据总线、字符、数字、反显和固定页面"),
+    ("src/app/input.c", "输入与消抖", "编码器、RUN/STOP、急停、复位、外故障和联锁输入"),
     ("04_i2c.c", "EEPROM 总线", "GPIO 模拟 I2C 的起停、字节收发和寄存器读写"),
-    ("05_adc.c", "模拟量采样", "ADC0 初始化、启动、DONE 等待和六通道均值换算"),
-    ("06_param_system.c", "参数管理", "EEPROM 装载、默认初始化、live/shadow 同步和派生值"),
-    ("07_state_machine.c", "人机与运行状态机", "菜单导航、编辑、显示刷新、运行/停止、故障与复位"),
+    ("src/drivers/adc.c", "模拟量采样", "ADC0 初始化、启动、DONE 等待和六通道均值换算"),
+    ("src/app/parameters.c", "参数管理", "EEPROM 装载、默认初始化、live/shadow 同步和派生值"),
+    ("src/app/ui_state_machine.c", "人机与运行状态机", "菜单导航、编辑、显示刷新、运行/停止、故障与复位"),
     ("08_uart3_modbus.c", "通信底层", "UART3、接收帧、发送、CRC16、寄存器读写"),
-    ("08_modbus_dispatch.c", "协议分发", "0x03/0x06/0x10 校验、异常响应和业务分派"),
-    ("09_output_stage.c", "触发与保护核心", "引脚、TIMER/EINT、输出计算、软起停和门极脉冲"),
-    ("10_relay_led.c", "继电器与指示灯", "运行、报警、备用继电器和状态 LED 电平封装"),
-    ("11_auth.c", "设备识别服务", "GPIO 串行挑战应答与重试；当前版本主流程固定放行"),
-    ("12_closed_loop.c", "闭环控制", "误差分区、PID 计算、积分累加、限幅和节流包装"),
-    ("13_gpio_init.c", "NVIC/GPIO2", "中断使能和 GPIO2 串行接口初始化"),
+    ("src/protocol/modbus_server.c", "协议分发", "0x03/0x06/0x10 校验、异常响应和业务分派"),
+    ("src/app/output_stage.c", "触发与保护核心", "引脚、TIMER/EINT、输出计算、软起停和门极脉冲"),
+    ("src/bsp/gpio.c", "继电器与指示灯", "运行、报警、备用继电器和状态 LED 电平封装"),
+    ("src/app/auth.c", "设备识别服务", "GPIO 串行挑战应答与重试；当前版本主流程固定放行"),
+    ("src/app/closed_loop.c", "闭环控制", "误差分区、PID 计算、积分累加、限幅和节流包装"),
+    ("src/bsp/nvic.c", "NVIC/GPIO2", "中断使能和 GPIO2 串行接口初始化"),
 ]
 add_table(["源文件", "模块", "职责"], modules, [2200, 2050, 5110], font_size=8.8)
 
 heading("4.1 启动与系统调度", 2)
-add_p("`main()` 先完成平台和业务外设初始化，再进入永久循环。循环只在 `tick_ready==1` 时运行一次，执行结束前必须调用 `wd_feed()`。如果 P0.2/P0.3 安全联锁在启动时处于异常状态，系统进入联锁页面并只保留输入扫描、频率同步、停机预设和看门狗服务。")
+add_p("`main()` 先完成平台和业务外设初始化，再进入永久循环。循环只在 `tick_ready==1` 时运行一次，执行结束前必须调用 `watchdog_feed()`。如果 P0.2/P0.3 安全联锁在启动时处于异常状态，系统进入联锁页面并只保留输入扫描、频率同步、停机预设和看门狗服务。")
 add_p("看门狗配置采用 WDFEED 0xAA、0x55 双字节序列。TIMER0 初始化先通过 TCR=2 复位计数器，再设置 PR、MR0、MCR 和中断。任何修改都必须保持寄存器写入顺序。")
 
 heading("4.2 LCD 显示", 2)
-add_p("LCD 驱动采用 8 位并行数据输出。底层通过 `lcd_data_byte()` 设置数据位，通过 RS 和 E 控制线区分命令与数据；上层支持 8×16 ASCII、16×16 中文、反显、高亮、定点小数、三位/四位/五位数字和带符号角度显示。字符串通过统一映射接口访问，以保证显示内容与代码地址解耦。")
-bullet("`disp_clear()` 分别清除控制器上下两半的 8 个页面。")
-bullet("`disp_string()` 根据字节编码选择 ASCII 或双字节中文字符。")
-bullet("`lcd_ctrl_line()` 控制背光；状态机在长时间无操作后关闭背光，按键事件恢复。")
+add_p("LCD 驱动采用 8 位并行数据输出。底层通过 `lcd_write_data_byte()` 设置数据位，通过 RS 和 E 控制线区分命令与数据；上层支持 8×16 ASCII、16×16 中文、反显、高亮、定点小数、三位/四位/五位数字和带符号角度显示。字符串通过统一映射接口访问，以保证显示内容与代码地址解耦。")
+bullet("`display_clear()` 分别清除控制器上下两半的 8 个页面。")
+bullet("`display_draw_string()` 根据字节编码选择 ASCII 或双字节中文字符。")
+bullet("`lcd_backlight_set()` 控制背光；状态机在长时间无操作后关闭背光，按键事件恢复。")
 
 heading("4.3 输入扫描与事件", 2)
 add_table(["输入", "引脚", "处理"], [
@@ -555,7 +555,7 @@ add_table(["通道", "信号", "用途"], [
 add_p("采样流程为选择通道、启动转换、轮询 AD0GDR 的 DONE 位、提取 12 位结果，再按通道执行累计、平均和量程换算。AD0GDR 位于 ADC0 基址 +0x04，访问代码必须使用字节地址偏移。")
 
 heading("4.6 状态机与菜单", 2)
-add_p("`state_machine(key)` 是本地交互和运行状态的中心。MENU 表示一级页面，MENU2 表示当前项目，MENU3 表示查看或编辑状态；TIMEOUT/TIMEOUT3 分别负责页面超时与闪烁刷新。状态机同时读取运行、故障、急停、复位、控制来源和启动方式等全局状态。")
+add_p("`ui_state_machine_process(key)` 是本地交互和运行状态的中心。MENU 表示一级页面，MENU2 表示当前项目，MENU3 表示查看或编辑状态；TIMEOUT/TIMEOUT3 分别负责页面超时与闪烁刷新。状态机同时读取运行、故障、急停、复位、控制来源和启动方式等全局状态。")
 add_table(["页面组", "项目数", "主要内容"], [
     ["主页面", "1", "输入信号、输出反馈、运行状态、故障和本地给定"],
     ["基本参数", "16", "运行模式、量程、限制、软起停、控制方式、启动方式和起始相位"],
@@ -581,7 +581,7 @@ add_table(["资源", "职责", "关键设计"], [
     ["EINT1-3", "三相同步捕获", "下降沿触发，更新同步模式和相序状态"],
     ["TIMER2", "相位延时", "MR0 由目标触发角计算，匹配后启动 TIMER1"],
     ["TIMER1", "脉冲序列", "按计数窗口切换 G1-G6，周期结束停止或等待下一同步"],
-    ["gpio_outputs_set", "统一封锁", "全部门极相关输出置高，作为停机/故障安全态"],
+    ["board_outputs_set_safe", "统一封锁", "全部门极相关输出置高，作为停机/故障安全态"],
 ], [1600, 2500, 5260], font_size=9.2)
 add_p("触发角使用 180° 基准和角度比例系数换算为定时器值。给定变化应使触发时刻单调变化。任何涉及 TIMER1 ISR、GPIO 掩码、窗口边界或电平极性的修改，都必须重新进行六路空载波形验证。")
 
@@ -750,7 +750,7 @@ add_table(["层级", "覆盖重点", "通过要求"], [
 ], [1700, 4740, 2920], font_size=8.9)
 
 heading("10.2 自动化测试入口", 2)
-code("python test/run_tests.py\npython test/run_tests.py crc16")
+code("python test/run_tests.py\npython test/run_tests.py crc16_compute")
 add_p("修改模块后先运行对应测试，再运行完整测试入口。测试应覆盖正常值、零值、上下边界、边界外一位、连续调用和错误输入。针对历史故障必须保留可稳定触发问题的定向回归用例。")
 
 heading("10.3 重点测试矩阵", 2)
@@ -851,14 +851,14 @@ code("# 构建\ncd firmware && bash build.sh\n\n# 完整测试\ncd ..\npython te
 
 heading("14.2 关键常量", 2)
 add_table(["常量", "值", "意义"], [
-    ["ANGLE_FULL", "180", "触发角满量程"],
-    ["ANGLE_SCALE", "6333", "角度到定时器值的比例系数（×100）"],
-    ["TRIG_PERIOD", "0x2C88", "触发周期/扫描基量"],
-    ["TRIG_WINDOW", "0x36", "触发窗口匹配值"],
-    ["MR0_50HZ", "0x488", "50 Hz TIMER1 匹配参数"],
-    ["MR0_60HZ", "0x261", "60 Hz TIMER1 匹配参数"],
-    ["EEPROM_MAGIC_U", "0x55", "配置区域 A 标记"],
-    ["EEPROM_MAGIC_f", "0x66", "配置区域 B 标记"],
+    ["OUTPUT_ANGLE_FULL_DEG", "180", "触发角满量程"],
+    ["OUTPUT_ANGLE_SCALE_X100", "6333", "角度到定时器值的比例系数（×100）"],
+    ["OUTPUT_TRIGGER_PERIOD", "0x2C88", "触发周期/扫描基量"],
+    ["OUTPUT_TRIGGER_WINDOW", "0x36", "触发窗口匹配值"],
+    ["TIMER1_MR0_50HZ", "0x488", "50 Hz TIMER1 匹配参数"],
+    ["TIMER1_MR0_60HZ", "0x261", "60 Hz TIMER1 匹配参数"],
+    ["EEPROM_MAGIC_BANK_A", "0x55", "配置区域 A 标记"],
+    ["EEPROM_MAGIC_BANK_B", "0x66", "配置区域 B 标记"],
 ], [2200, 1800, 5360], font_size=9.3)
 
 heading("14.3 安全停止线", 2)

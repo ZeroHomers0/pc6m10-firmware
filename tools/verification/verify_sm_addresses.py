@@ -2,7 +2,7 @@
 """verify_sm_addresses.py — W7: 07_state_machine.c 访问的 SRAM 地址 vs 金标准
 
 工作：解析 07_state_machine.c 的所有 SRAM 地址访问来源（字面量 + #define 宏 + 局部指针），
-展开成"07 访问地址集合"，与 state_machine 金标准反汇编（_disasm/0000458c）的 `; ref`
+展开成"07 访问地址集合"，与 ui_state_machine_process 金标准反汇编（_disasm/0000458c）的 `; ref`
 地址集合比对。两个方向：
   C-only     : 07 访问了金标准没有的 SRAM 地址 → 疑似臆造/错地址（高危）
   gold-only  : 金标准访问了但 07 未抓到（可能用 extern/间接访问）→ 需人工确认，非错误
@@ -13,7 +13,7 @@ import re, os, sys
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-C    = open(os.path.join(ROOT, 'firmware', 'src', '07_state_machine.c'), encoding='utf-8').read()
+C    = open(os.path.join(ROOT, 'firmware', 'src', 'app', 'ui_state_machine.c'), encoding='utf-8').read()
 GOLD = open(os.path.join(ROOT, 'evidence', 'reverse', 'disassembly', 'functions', '0000458c_FUN_0000458c.txt'), encoding='utf-8').read()
 
 ADDR = re.compile(r'0x1[0-9a-fA-F]{9}|0x1000[0-9a-fA-F]{4}')

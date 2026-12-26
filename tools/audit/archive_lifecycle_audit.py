@@ -33,7 +33,7 @@ def main():
     log=(ROOT/'tmp/lifecycle_final_branch_regression.log').read_text(encoding='utf-8',errors='replace')
     match=re.search(r'模块通过 (\d+)/(\d+)',log);assert match and match[1]==match[2],'回归模块未全部通过'
     assert 'Traceback (most recent call last)' not in log,'最终日志有未解释异常'
-    assert inventory['firmware_sha256']==hashlib.sha256((ROOT/'firmware/firmware.bin').read_bytes()).hexdigest()
+    assert inventory['firmware_sha256']==hashlib.sha256((ROOT/'firmware/build/firmware.bin').read_bytes()).hexdigest()
     for src,dst in mappings.items():
         p=ROOT/'tmp'/src
         if p.exists():shutil.copyfile(p,OUT/dst)

@@ -1,10 +1,11 @@
 # =============================================================================
-# firmware/Makefile — LPC1765 固件骨架（目标B）构建
-# 用法：make        （构建 firmware.elf/.hex/.bin）
-#      make clean
-# 说明：src/*.c 为按功能组织的活动固件源码。
+# firmware/Makefile — LPC1765 固件构建（与 build.sh / build.ps1 等价）
+# 用法：make / make clean / make size / make dump
 # =============================================================================
-TC := "C:/Program Files (x86)/Arm GNU Toolchain arm-none-eabi/14.2 rel1/bin"
+TC ?= $(patsubst %/,%,$(dir $(shell command -v arm-none-eabi-gcc 2>/dev/null)))
+ifeq ($(strip $(TC)),)
+TC := C:/Program Files (x86)/Arm GNU Toolchain arm-none-eabi/14.2 rel1/bin
+endif
 CC      := $(TC)/arm-none-eabi-gcc
 AS      := $(TC)/arm-none-eabi-gcc
 OBJCOPY := $(TC)/arm-none-eabi-objcopy
@@ -14,39 +15,37 @@ SIZE    := $(TC)/arm-none-eabi-size
 COMMON_CFLAGS := $(strip $(file <compiler_flags.txt))
 CFLAGS  := $(COMMON_CFLAGS)
 ASFLAGS := $(COMMON_CFLAGS)
-LDFLAGS := -T lpc1765.ld -nostdlib
-LDLIBS  := -lgcc
+LDFLAGS := -T linker/lpc1765.ld -nostdlib
 
-TARGET  := firmware
-OBJS    := startup.o data_image.o \
-           $(patsubst src/%.c,src/%.o,$(wildcard src/*.c))
+BUILD_DIR := build
+OBJECTS   := $(BUILD_DIR)/obj/startup.o $(BUILD_DIR)/obj/data_image.o \
+             $(patsubst %.c,$(BUILD_DIR)/obj/%.o,$(shell find src generated -name '*.c' | sort))
+TARGET    := $(BUILD_DIR)/firmware
 
 all: $(TARGET).elf $(TARGET).hex $(TARGET).bin
 
-$(TARGET).elf: $(OBJS) lpc1765.ld
-	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS) -Wl,--gc-sections -Wl,-Map,$(TARGET).map
+$(TARGET).elf: $(OBJECTS) linker/lpc1765.ld
+	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) -lgcc -Wl,--gc-sections -Wl,-Map,$(TARGET).map
 
-# 汇编文件（startup.s / data_image.s）
-%.o: %.s
+$(BUILD_DIR)/obj/startup.o: startup/startup_lpc1765.s
+	mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -c -o $@ $<
-
-# src/ 下 C 模块
-src/%.o: src/%.c compiler_flags.txt inc/reg.h inc/types.h inc/firmware_types.h inc/firmware_api.h inc/firmware_state.h inc/firmware_parameters.h inc/firmware_display_strings.h inc/firmware_input_pins.h inc/consts.h
+$(BUILD_DIR)/obj/data_image.o: startup/data_image.s
+	mkdir -p $(dir $@)
+	$(AS) $(ASFLAGS) -c -o $@ $<
+$(BUILD_DIR)/obj/%.o: %.c
+	mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-%.hex: %.elf
+$(TARGET).hex: $(TARGET).elf
 	$(OBJCOPY) -O ihex $< $@
-
-%.bin: %.elf
+$(TARGET).bin: $(TARGET).elf
 	$(OBJCOPY) --gap-fill 0xFF -O binary --only-section=.isr_vector --only-section=.crp --only-section=.text --only-section=.fw_image $< $@
 
 size: $(TARGET).elf
 	$(SIZE) $<
-
 dump: $(TARGET).elf
 	$(OBJDUMP) -D $< > $(TARGET).lst
-
 clean:
-	rm -f *.o src/*.o $(TARGET).elf $(TARGET).hex $(TARGET).bin $(TARGET).map $(TARGET).lst
-
+	rm -rf $(BUILD_DIR)
 .PHONY: all clean size dump

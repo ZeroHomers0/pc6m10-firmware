@@ -11,7 +11,7 @@
 # 原理：
 #   · 加载 flash + SRAM0 + SRAM1 + 外设空间（LPC1765 APB/AHB/NVIC 全 map RAM）
 #   · 预置外设位（AD0GDR DONE / UART3 ULSR THRE）→ 避免 ADC/UART 等待死循环
-#   · 预置关键状态全局为「无故障停机运行态」→ 避开 state_machine 故障锁定死循环
+#   · 预置关键状态全局为「无故障停机运行态」→ 避开 ui_state_machine_process 故障锁定死循环
 #   · 分别模拟执行 8 个主循环函数与 8 个 ISR，hook 栈区写记录最低 SP
 #   · 合成最坏 MSP = 主循环最深 + main帧 + 中断硬件压栈(32B) + 最深 ISR 内部栈深
 #   · 判定：worst_MSP ≥ 栈底 0x100027C8 + 128B 余量 → PASS（W8_STAGE1 §1 标准）
@@ -20,14 +20,14 @@
 #   级不嵌套 → 主判据用单层中断；另报告双层保守参考。
 #
 # 最终结论（2026-08-27 判定 PASS）：
-#   · 主循环最深 = state_machine 深路径 MENU=3(基本参数屏) key=2(项间导航)，
-#     4×disp_string 页重绘 → SP=0x10002954 depth=116B（实测，真实分支）
+#   · 主循环最深 = ui_state_machine_process 深路径 MENU=3(基本参数屏) key=2(项间导航)，
+#     4×display_draw_string 页重绘 → SP=0x10002954 depth=116B（实测，真实分支）
 #   · 最深 ISR = EINT3(过零) depth=24B（纯位操作，实测）
 #   · 单层中断 最坏 MSP = 0x1000290C，距栈底 0x100027C8 余量 324B ≥ 128B → PASS
 #   · 双层保守参考 最坏 MSP = 0x100028E4，余量 284B，也 PASS
 #   · 2026-08-27 地址修正：PRESET_CLEAN 的认证放行位原误写 0x10000750（01_startup.c
 #     注释笔误），实际为 0x1000172C=SYNC_2C（旧地址证据槽 0x750）。修正后重跑
-#     depth 仍 116B、余量 324B 不变 → 1-11 结论不受影响（state_machine 397 行
+#     depth 仍 116B、余量 324B 不变 → 1-11 结论不受影响（ui_state_machine_process 397 行
 #     SYNC_2C=1 放行不吸合继电器，本脚本 preset 已对齐真实上电态）。
 #   · 已知局限：UART3 ISR 的 uart3_receive_frame 为接收组帧路径，外设模型只覆盖默认分支；
 #     外设空间读 0 使部分外设依赖分支走默认路径；多步状态转移未逐组合覆盖。
@@ -91,9 +91,9 @@ PRESET_PERIPH = [
 # ── 被测符号（firmware.map 解析）──────────────────────────────────────────────
 MAIN_LOOP = [
     # startup_idle_hook 为空操作且会被编译器内联/消除，不作为独立测量目标。
-    'adc0_scan_channels', 'input_scan_state',
-    'state_machine', 'output_stage', 'wd_feed',
-    'uart3_rx_timeout_monitor', 'modbus_dispatch',
+    'adc0_scan_channels', 'input_scan',
+    'ui_state_machine_process', 'output_stage', 'watchdog_feed',
+    'uart3_rx_timeout_monitor', 'modbus_process_frame',
 ]
 ISRS = [
     'TIMER0_IRQHandler', 'WDT_IRQHandler', 'UART3_IRQHandler',
@@ -185,10 +185,10 @@ def main():
         print('  %-20s 0x%08X 0x%08X %6d %6d  %s'
               % (name, addr, min_sp, depth, hits, err or ''))
 
-    # ── state_machine 深路径：MENU × KEY 参数扫描 ──────────────────────
+    # ── ui_state_machine_process 深路径：MENU × KEY 参数扫描 ──────────────────────
     # case 内深分支由 key（按键值：1=确认 2=DOWN 3=UP 4=SET 5=启动 6=停机
     #   0x16=快加 0x17=统计清零 0xe=密码）触发；key=0 只走 IDLE 累积浅路径。
-    sm_addr = lookup('state_machine')
+    sm_addr = lookup('ui_state_machine_process')
     sm_best = [None, STACK_TOP]
     for menu in (1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa, 0xb, 0xc, 0x14, 0x1e, 0x5a, 0x62, 0x63):
         for key in (0, 1, 2, 3, 4, 5, 6, 0xe, 0x16, 0x17, 0x21):
@@ -201,10 +201,10 @@ def main():
             main_min = min(main_min, min_sp)
     if sm_best[0] is not None:
         menu, key = sm_best[0]
-        print('  [state_machine 深路径] 最深 MENU=%#x KEY=%#x → lowest 0x%08X depth=%d'
+        print('  [ui_state_machine_process 深路径] 最深 MENU=%#x KEY=%#x → lowest 0x%08X depth=%d'
               % (menu, key, sm_best[1], STACK_TOP - sm_best[1]))
     else:
-        print('  [state_machine 深路径] 全部测量失败！')
+        print('  [ui_state_machine_process 深路径] 全部测量失败！')
 
     # ── ISR（记录自身内部栈深，不含硬件压栈 32B）────────────────────────
     print('\n[ISR]          addr        minSP      depth   写栈  err')

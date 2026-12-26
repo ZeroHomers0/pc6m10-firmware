@@ -2,7 +2,7 @@
 # "byte 槽被定义为 word"的映射
 import re, sys
 
-# byte 地址集合（load_config + param_sync 反汇编 strb 目标，合并去重）
+# byte 地址集合（parameters_load_config + param_sync 反汇编 strb 目标，合并去重）
 BYTE_ADDRS = set("""
 0x10001634 0x1000164c 0x1000164d 0x10001654 0x10001655 0x10001656 0x10001657
 0x10001658 0x10001659 0x1000165a 0x1000165b 0x10001664 0x1000167c 0x1000167d
@@ -22,8 +22,7 @@ BYTE_ADDRS = set("""
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 mapping_files = [
-    ROOT / "firmware/inc/firmware_state.h",
-    ROOT / "firmware/inc/firmware_parameters.h",
+    ROOT / "firmware/include/memory/firmware_memory_map.h",
 ]
 lines = []
 for mapping_file in mapping_files:

@@ -19,24 +19,24 @@ from unicorn.arm_const import UC_ARM_REG_R0
 
 # 叶函数旧地址（原 BIN）—— 出处见各模块函数头注释
 OLD_FUNCS = {
-    'p020': 0x10588,   # out_relay_p020   P0.20 RLY3
-    'p021': 0x105A8,   # out_relay_p021   P0.21 RLY2
-    'p120': 0x105C8,   # fio1_pin20_ctrl  P1.20 恒压 LED
-    'p121': 0x105E8,   # fio1_pin21_ctrl  P1.21 恒流 LED
-    'p123': 0x10608,   # fio1_pin23_ctrl  P1.23 故障 LED
-    'p122': 0xE946,    # fio1_pin22_ctrl  P1.22 运行 LED
-    'p022': 0xE966,    # fio0_pin22_ctrl  P0.22 运行继电器 RLY1
+    'p020': 0x10588,   # bsp_gpio_p0_20_set   P0.20 RLY3
+    'p021': 0x105A8,   # bsp_gpio_p0_21_set   P0.21 RLY2
+    'p120': 0x105C8,   # bsp_gpio_p1_20_set  P1.20 恒压 LED
+    'p121': 0x105E8,   # bsp_gpio_p1_21_set  P1.21 恒流 LED
+    'p123': 0x10608,   # bsp_gpio_p1_23_set  P1.23 故障 LED
+    'p122': 0xE946,    # bsp_gpio_p1_22_set  P1.22 运行 LED
+    'p022': 0xE966,    # bsp_gpio_p0_22_set  P0.22 运行继电器 RLY1
 }
 
 # 新固件：取主符号 + 全部 .part.* 内联副本地址（编译器可能内联部分调用点）
 NEW_FUNCS = {
-    'p020': 'out_relay_p020',
-    'p021': 'out_relay_p021',
-    'p120': 'fio1_pin20_ctrl',
-    'p121': 'fio1_pin21_ctrl',
-    'p123': 'fio1_pin23_ctrl',
-    'p122': 'fio1_pin22_ctrl',
-    'p022': 'fio0_pin22_ctrl',
+    'p020': 'bsp_gpio_p0_20_set',
+    'p021': 'bsp_gpio_p0_21_set',
+    'p120': 'bsp_gpio_p1_20_set',
+    'p121': 'bsp_gpio_p1_21_set',
+    'p123': 'bsp_gpio_p1_23_set',
+    'p122': 'bsp_gpio_p1_22_set',
+    'p022': 'bsp_gpio_p0_22_set',
 }
 
 
@@ -50,12 +50,12 @@ def targets(old):
     return out
 
 
-# new 固件 LCD 驱动带 Delay(1)（每写一字节前等待），渲染一次 case3 全页需约 386 万条指令
-# （其中 ~94% 是 Delay 循环体）；old 固件 LCD 驱动无 Delay，2M 预算即够。
+# new 固件 LCD 驱动带 delay_busy_loops(1)（每写一字节前等待），渲染一次 case3 全页需约 386 万条指令
+# （其中 ~94% 是 delay_busy_loops 循环体）；old 固件 LCD 驱动无 delay_busy_loops，2M 预算即够。
 # 若 case3 场景沿用 2M，new 固件渲染到第 3 行就被截断，第 4 行标题 + item0 的
 # fio1_pin20/21_ctrl 开环 LED 从未执行 → 5 处假 GPIO-SEQ DIFF。
-# 同理 menu==1 主界面 key∈{0x17,1,0xe,4} 会调用 disp_clear()（12288 次 disp_data ×
-# 2 Delay ≈ 737 万条指令），2M 下 new 固件连清屏都跑不完，key=1 分支的
+# 同理 menu==1 主界面 key∈{0x17,1,0xe,4} 会调用 display_clear()（12288 次 display_write_data ×
+# 2 delay_busy_loops ≈ 737 万条指令），2M 下 new 固件连清屏都跑不完，key=1 分支的
 # *TIMEOUT2=0x3c 设不上 → (1,0,0,1) SRAM DIFF。故这些场景都需足量预算。
 CASE3_MAX_INSN = 10_000_000
 
@@ -100,7 +100,7 @@ def audit():
     bad = 0
     for menu, menu2, menu3, key in cases:
         r0 = run_case(False, 0x458C, menu, menu2, menu3, key)
-        r1 = run_case(True, V.SYMS['state_machine'], menu, menu2, menu3, key)
+        r1 = run_case(True, V.SYMS['ui_state_machine_process'], menu, menu2, menu3, key)
         label = (menu, menu2, menu3, key)
         if r0[0] != r1[0]:
             bad += 1
@@ -125,7 +125,7 @@ def audit():
             ("case3查看态", 3, 0, 0, 0, 8_000_000),
             ("主界面空转", 1, 0, 0, 0, 8_000_000)):
         r0 = run_case(False, 0x458C, menu, menu2, menu3, key, maxi)
-        r1 = run_case(True, V.SYMS['state_machine'], menu, menu2, menu3, key, maxi)
+        r1 = run_case(True, V.SYMS['ui_state_machine_process'], menu, menu2, menu3, key, maxi)
         print(f"[audit 2] {label}:")
         print(f"  旧: calls={len(r0[0])} 新: calls={len(r1[0])}")
         if r0[0] != r1[0]:

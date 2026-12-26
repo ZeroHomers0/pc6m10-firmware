@@ -10,14 +10,14 @@ from unicorn import UC_HOOK_CODE,UC_HOOK_MEM_WRITE
 from unicorn.arm_const import *
 rows=json.loads(Path(__file__).with_name('functions.json').read_text())
 entries={n:a for a,o,z,n,f in rows}
-entries.update(param_sync_live_to_eeprom=0x35f2,uart3_receive_frame=0xaed0,modbus_read_reg=0xaf94,modbus_write_multi=0xb2e0,output_stage=0xe9ac,startup_idle_hook=0x5ca,freq_adjust_sync=0xab48)
+entries.update(parameters_sync_to_eeprom=0x35f2,uart3_receive_frame=0xaed0,modbus_read_register=0xaf94,modbus_write_registers=0xb2e0,output_stage=0xe9ac,startup_idle_hook=0x5ca,frequency_adjust_process=0xab48)
 results=[]
 def make(new):
  u=V.machine(new)
  for base in (0x40004000,0x4002c000,0x40034000):u.mem_map(base,0x1000)
  return u
 # 无轮询的外设叶函数：比较所有外围写入地址、位宽、值以及SRAM末态。
-leaf=['wdt_init','wd_feed','timer0_init','lcd_ctrl_line','lcd_data_byte','disp_cmd','disp_data','gpio_inputs_dir_init','i2c_gpio_init','i2c_start','i2c_stop','i2c_write_byte','i2c_read_byte','adc_init','adc0_start','gpio_outputs_set','timer1_init','timer2_init','eint1_init','eint2_init','eint3_init','fio1_pin22_ctrl','fio0_pin22_ctrl','out_relay_p020','out_relay_p021','fio1_pin20_ctrl','fio1_pin21_ctrl','fio1_pin23_ctrl','gpio2_init','gpio0_input_init','read_input_p02','chk_p02_p03','nvic_enable_irq']
+leaf=['watchdog_init','watchdog_feed','timer0_init','lcd_backlight_set','lcd_write_data_byte','display_write_command','display_write_data','input_gpio_init','i2c_gpio_init','i2c_start','i2c_stop','i2c_write_byte','i2c_read_byte','adc_init','adc0_start','board_outputs_set_safe','timer1_init','timer2_init','eint1_init','eint2_init','eint3_init','bsp_gpio_p1_22_set','bsp_gpio_p0_22_set','bsp_gpio_p0_20_set','bsp_gpio_p0_21_set','bsp_gpio_p1_20_set','bsp_gpio_p1_21_set','bsp_gpio_p1_23_set','gpio2_init','input_gpio0_init','input_read_p02','input_check_interlock','nvic_enable_irq']
 for name in leaf:
  for arg in (0,1,2,7,8,31,32,63,127,255):
   if name=='nvic_enable_irq' and arg>63:continue
@@ -43,14 +43,14 @@ for name in leaf:
  print(name,'done',flush=True)
 print('LEAF_DIFFS',results,flush=True)
 # 数字格式化：真正执行格式化和字形查表，仅替换LCD总线叶函数为记录器。
-nums=['disp_digit','disp_number3','disp_uint4','disp_uint5','disp_number','disp_signed_angle','disp_offset','disp_uint2','disp_fixed_1dec','disp_decimal1']
+nums=['display_draw_digit','display_draw_number3','display_draw_uint4','display_draw_uint5','display_draw_uint6','display_draw_signed_angle','display_draw_offset','display_draw_uint2','display_draw_fixed_1dec','display_draw_decimal1']
 for name in nums:
  bad=[]
  for val in (0,1,9,10,49,50,99,100,159,160,179,180,999,1000,9999,10000,65535,0xffffffff):
   pair=[]
   for new in (False,True):
    u=make(new);trace=[]
-   cmd=V.SYMS['disp_cmd'] if new else 0x94a;data=V.SYMS['disp_data'] if new else 0x8f4;delay=V.SYMS['Delay'] if new else 0x7a8
+   cmd=V.SYMS['display_write_command'] if new else 0x94a;data=V.SYMS['display_write_data'] if new else 0x8f4;delay=V.SYMS['delay_busy_loops'] if new else 0x7a8
    def cb(m,a,n,x):
     if a in (cmd,data):trace.append(('cmd' if a==cmd else 'data',m.reg_read(UC_ARM_REG_R0)&255,m.reg_read(UC_ARM_REG_R1) if a==data else 0))
     if a in (cmd,data,delay):m.reg_write(UC_ARM_REG_PC,m.reg_read(UC_ARM_REG_LR))

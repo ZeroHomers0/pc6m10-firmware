@@ -18,9 +18,9 @@ def dword(buf, off):
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    fw = (root / 'firmware/firmware.bin').read_bytes()
+    fw = (root / 'firmware/build/firmware.bin').read_bytes()
     img = (root / 'firmware/assets/ram_data_image.bin').read_bytes()
-    link_map = (root / 'firmware/firmware.map').read_text(encoding='utf-8', errors='ignore')
+    link_map = (root / 'firmware/build/firmware.map').read_text(encoding='utf-8', errors='ignore')
 
     print('== firmware.bin 大小:', hex(len(fw)))
     print('== ram_data_image.bin 大小:', len(img), '(=0x%x)' % len(img))

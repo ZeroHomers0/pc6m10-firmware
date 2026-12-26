@@ -2,7 +2,7 @@
 import sys,itertools
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation'),str(ROOT/'tools/audit')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence'),str(ROOT/'tools/audit')]
 from software_ab_support import *
 from test_main_software_chain import old_map
 from mmio_code_trace import StoreTrace
@@ -18,7 +18,7 @@ def edge(new):
             changes.append(event);word(m,0x2009c034,0xffffffff)
     trace=StoreTrace(u,((0x10001588,0x1000158c),),on_store=store)
     u.reg_write(UC_ARM_REG_LR,0x3ff01)
-    V.run(u,V.SYMS['input_scan_state'] if new else (0x15ae if IS12 else 0x15fe))
+    V.run(u,V.SYMS['input_scan'] if new else (0x15ae if IS12 else 0x15fe))
     assert len(changes)==1,'未实际发生GPIO输入边沿'
     return bytes(u.mem_read(0x10000000,0x2600)),u.reg_read(UC_ARM_REG_R0),trace.events
 

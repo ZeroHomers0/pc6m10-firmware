@@ -24,7 +24,7 @@ jobs:
       - name: Run attested software gates
         run: python tools/verification/run_software_gates.py --extended
       - name: Compute firmware SHA-256
-        run: sha256sum firmware/firmware.bin | awk '{print $1}' > firmware/firmware.bin.sha256
+        run: sha256sum firmware/build/firmware.bin | awk '{print $1}' > firmware/build/firmware.bin.sha256
       - name: Package flash tool zip
         run: python tools/flash/package_flash_tool.py --name flash-tool-pc6m10
       - name: Upload firmware artifacts
@@ -32,11 +32,11 @@ jobs:
         with:
           name: firmware-pc6m10
           path: |
-            firmware/firmware.bin
-            firmware/firmware.bin.sha256
-            firmware/firmware.hex
-            firmware/firmware.elf
-            firmware/firmware.map
+            firmware/build/firmware.bin
+            firmware/build/firmware.bin.sha256
+            firmware/build/firmware.hex
+            firmware/build/firmware.elf
+            firmware/build/firmware.map
             release/flash-tool-pc6m10.zip
           if-no-files-found: error
       - name: Upload verification evidence
@@ -67,9 +67,9 @@ jobs:
           TAG="latest"
           gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
           gh release create "$TAG" \
-            firmware/firmware.bin firmware/firmware.bin.sha256 \
+            firmware/build/firmware.bin firmware/build/firmware.bin.sha256 \
             release/flash-tool-pc6m10.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Latest firmware build" \
-            --notes "自动构建 PC6M-10，完整软件门禁通过。SHA-256: $(cat firmware/firmware.bin.sha256)" \
+            --notes "自动构建 PC6M-10，完整软件门禁通过。SHA-256: $(cat firmware/build/firmware.bin.sha256)" \
             --latest

@@ -11,8 +11,9 @@ import re
 ROOT = Path(__file__).resolve().parents[2]
 
 SOURCE_FILES = (
-    sorted((ROOT / "firmware" / "src").glob("*.c"))
-    + sorted((ROOT / "firmware" / "inc").glob("*.h"))
+    sorted((ROOT / "firmware" / "src").rglob("*.c"))
+    + sorted((ROOT / "firmware" / "generated").glob("*.c"))
+    + sorted((ROOT / "firmware" / "include").rglob("*.h"))
 )
 BUILD_FILES = (
     ROOT / "firmware" / "Makefile",
@@ -67,36 +68,36 @@ def check_removed_files():
 
 def check_display_and_input_names():
     issues = []
-    display_header = ROOT / "firmware" / "inc" / "firmware_display_strings.h"
-    input_header = ROOT / "firmware" / "inc" / "firmware_input_pins.h"
+    display_header = ROOT / "firmware" / "include" / "app" / "ui_strings.h"
+    input_header = ROOT / "firmware" / "include" / "bsp" / "board_pins.h"
     if not display_header.exists():
-        issues.append("firmware/inc/firmware_display_strings.h: 显示文本地址表不存在")
+        issues.append("firmware/include/app/ui_strings.h: 显示文本地址表不存在")
     if not input_header.exists():
-        issues.append("firmware/inc/firmware_input_pins.h: 输入引脚掩码表不存在")
+        issues.append("firmware/include/bsp/board_pins.h: 输入引脚掩码表不存在")
 
     display_sources = (
-        ROOT / "firmware" / "src" / "01_startup.c",
-        ROOT / "firmware" / "src" / "02_lcd_display.c",
-        ROOT / "firmware" / "src" / "06_frequency_adjust.c",
-        ROOT / "firmware" / "src" / "07_state_machine.c",
+        ROOT / "firmware" / "src" / "app" / "main.c",
+        ROOT / "firmware" / "src" / "app" / "frequency_adjust.c",
+        ROOT / "firmware" / "src" / "app" / "ui_state_machine.c",
+        ROOT / "firmware" / "src" / "drivers" / "lcd.c",
     )
     for path in display_sources:
         text = path.read_text(encoding="utf-8", errors="ignore")
         relative_path = path.relative_to(ROOT).as_posix()
-        if '"inc/firmware_display_strings.h"' not in text:
+        if '"app/ui_strings.h"' not in text:
             issues.append(f"{relative_path}: 未引入显示文本地址表")
-        for match in re.finditer(r"\bdisp_string\s*\(\s*(?:\(int\)\s*)?0x[0-9A-Fa-f]+", text):
+        for match in re.finditer(r"\bdisplay_draw_string\s*\(\s*(?:\(int\)\s*)?0x[0-9A-Fa-f]+", text):
             line_number = text.count("\n", 0, match.start()) + 1
-            issues.append(f"{relative_path}:{line_number}: disp_string 仍直接使用 flash 地址")
+            issues.append(f"{relative_path}:{line_number}: display_draw_string 仍直接使用 flash 地址")
 
-    input_source = ROOT / "firmware" / "src" / "03_input_debounce.c"
+    input_source = ROOT / "firmware" / "src" / "app" / "input.c"
     input_text = input_source.read_text(encoding="utf-8", errors="ignore")
-    if '"inc/firmware_input_pins.h"' not in input_text:
-        issues.append("firmware/src/03_input_debounce.c: 未引入输入引脚掩码表")
+    if '"bsp/board_pins.h"' not in input_text:
+        issues.append("firmware/src/app/input.c: 未引入输入引脚掩码表")
     for match in re.finditer(r"FIO[0-3]->PIN\s*&\s*0x[0-9A-Fa-f]+", input_text):
         line_number = input_text.count("\n", 0, match.start()) + 1
-        issues.append(f"firmware/src/03_input_debounce.c:{line_number}: 输入扫描仍直接使用 GPIO 掩码")
-    for match in re.finditer(r"\bsm[3456]_[A-Za-z0-9_]*\b", input_text + "\n" + (ROOT / "firmware" / "src" / "07_state_machine.c").read_text(encoding="utf-8", errors="ignore")):
+        issues.append(f"firmware/src/app/input.c:{line_number}: 输入扫描仍直接使用 GPIO 掩码")
+    for match in re.finditer(r"\bsm[3456]_[A-Za-z0-9_]*\b", input_text + "\n" + (ROOT / "firmware" / "src" / "app" / "ui_state_machine.c").read_text(encoding="utf-8", errors="ignore")):
         issues.append(f"状态机仍保留反编译辅助函数名 {match.group(0)}")
     return issues
 

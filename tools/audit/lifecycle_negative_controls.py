@@ -2,7 +2,7 @@
 import sys,ast,subprocess,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 import test_runner_hook_lifetime as H
 import test_state_lifecycle_contract as T
 
@@ -21,7 +21,7 @@ def main():
     H.main();T.seed();real=T.V.machine
     def missing_feed(new):
         u=real(new)
-        if new:u.mem_write(T.V.SYMS['wd_feed'],b'\x70\x47')
+        if new:u.mem_write(T.V.SYMS['watchdog_feed'],b'\x70\x47')
         return u
     try:
         T.V.machine=missing_feed

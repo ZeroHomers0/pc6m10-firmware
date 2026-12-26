@@ -6,7 +6,7 @@
 import sys,json,hashlib,itertools
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 from menu_audit_support import *
 from mmio_code_trace import StoreTrace
 
@@ -18,7 +18,7 @@ CACHES={False:{},True:{}}
 BASE={}
 
 def base(new):
-    store=Eeprom();u=setup(new,store);call(u,new,'load_config')
+    store=Eeprom();u=setup(new,store);call(u,new,'parameters_load_config')
     return bytes(u.mem_read(0x10000000,0x2600)),bytes(store.image)
 
 def observe(new,screen,item,key,view,refresh):
@@ -30,7 +30,7 @@ def observe(new,screen,item,key,view,refresh):
     u.mem_write(MENU,bytes((screen,item,view)))
     assert bytes(u.mem_read(MENU,3))==bytes((screen,item,view))
     trace=StoreTrace(u,((0x2009c000,0x2009c100),(0x400fc000,0x400fc200)),cache=CACHES[new])
-    call(u,new,'state_machine',(key,),budget=3000000)
+    call(u,new,'ui_state_machine_process',(key,),budget=3000000)
     return bytes(u.mem_read(0x10000000,0x2600)),calls,delays,trace.events,store.events,bytes(store.image)
 
 def main():

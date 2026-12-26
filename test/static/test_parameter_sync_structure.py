@@ -2,7 +2,7 @@
 # =============================================================================
 # test_param_sync.py — host 虚拟数据测试：参数 live→EEPROM 同步行为
 #
-# 被测对象：firmware/src/06_param_system.c 的 param_sync_live_to_eeprom(0x35F2)
+# 被测对象：firmware/src/app/parameters.c 的 parameters_sync_to_eeprom(0x35F2)
 #
 # 结构性重复模式（每参数）：
 #   8 位：  if (live != shadow) { shadow = live; i2c_write_reg(shadow, reg); }
@@ -20,9 +20,8 @@
 import re, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC  = os.path.join(ROOT, 'firmware', 'src', '06_param_system.c')
-MAPS = [os.path.join(ROOT, 'firmware', 'inc', 'firmware_state.h'),
-        os.path.join(ROOT, 'firmware', 'inc', 'firmware_parameters.h')]
+SRC  = os.path.join(ROOT, 'firmware', 'src', 'app', 'parameters.c')
+MAPS = [os.path.join(ROOT, 'firmware', 'include', 'memory', 'firmware_memory_map.h')]
 try:
     sys.stdout.reconfigure(encoding='utf-8')
 except Exception:
@@ -32,7 +31,7 @@ def semantic_symbols(text):
     """从语义映射头文件提取 symbol -> (addr, width)。"""
     out = {}
     for m in re.finditer(
-            r'#define\s+([A-Za-z0-9_]+)\s+\(\(volatile\s+(uint(?:8|16|32)_t)\s*\*\)\s*(0x[0-9a-fA-F]+)',
+            r'#define\s+([A-Za-z0-9_]+)\s+\(\*\(volatile\s+(uint(?:8|16|32)_t)\s*\*\)\s*(0x[0-9a-fA-F]+)',
             text):
         out[m.group(1)] = (m.group(3).lower(), int(m.group(2)[4:-2]))
     return out
@@ -40,11 +39,11 @@ def semantic_symbols(text):
 def extract(src):
     """返回 [(live_sym, shadow_sym, reg, width)]（来自集中描述表）。"""
     start = src.index('eeprom_parameter_table[]')
-    tail = src.index('\n};', start)
+    tail = src.index('};', start)
     body = src[start:tail]
     params = []
     for m in re.finditer(
-            r"\{\s*([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*,\s*"
+            r"\{\s*\(?\s*&\s*([A-Za-z0-9_]+)\s*\)?\s*,\s*\(?\s*&\s*([A-Za-z0-9_]+)\s*\)?\s*,\s*"
             r"(0x[0-9a-fA-F]+|[0-9]+)\s*,\s*"
             r"(PARAMETER_STORAGE_(BYTE|WORD))\s*\}", body):
         width = 16 if m.group(5) == 'WORD' else 8

@@ -7,7 +7,7 @@
   ldr/str    -> word（4 字节）
   ldrh/strh  -> half（2 字节）
 
-对照 `firmware/inc/firmware_state.h` 和 `firmware/inc/firmware_parameters.h`
+对照 `firmware/include/memory/firmware_memory_map.h`
 中语义映射的定义宽度，
 找出：
   A) 反汇编 byte 访问、但符号定义为 uint32_t*（word 读多/写多 → 污染相邻槽）  【高危】
@@ -21,8 +21,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DISASM = os.path.join(ROOT, 'evidence', 'reverse', 'disassembly', 'functions')
 MAP_FILES = [
-    os.path.join(ROOT, 'firmware', 'inc', 'firmware_state.h'),
-    os.path.join(ROOT, 'firmware', 'inc', 'firmware_parameters.h'),
+    os.path.join(ROOT, 'firmware', 'include', 'memory', 'firmware_memory_map.h'),
 ]
 
 SRAM = re.compile(r';\s*ref\s+(0x1000[0-9a-fA-F]{4})\s*\(no mem\)')

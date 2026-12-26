@@ -20,7 +20,7 @@ from unicorn.arm_const import *
 
 HERE   = os.path.dirname(os.path.abspath(__file__))
 ROOT   = os.path.dirname(os.path.dirname(HERE))
-FW     = os.path.join(ROOT, 'firmware', 'firmware.elf')
+FW     = os.path.join(ROOT, 'firmware', 'build', 'firmware.elf')
 
 # 段布局（来自 ELF 解析，2026-08-23）
 FLASH_BASE  = 0x0

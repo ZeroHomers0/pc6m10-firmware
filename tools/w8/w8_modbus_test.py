@@ -13,7 +13,7 @@ w8_modbus_test.py — W8 阶段 B 的 Modbus-RTU 通信及语义验证脚本。
 缺省：COM5 / 9600 / 8N1 / addr=1
 
 依赖：minimalmodbus（`python -m pip install minimalmodbus pyserial`）
-结论依据：firmware/src/08_modbus_dispatch.c 反汇编（reg40/reg61 语义）。
+结论依据：firmware/src/protocol/modbus_server.c 反汇编（reg40/reg61 语义）。
 """
 import sys, time, argparse
 try:

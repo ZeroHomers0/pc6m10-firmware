@@ -2,7 +2,7 @@
 import sys,itertools
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 from test_state_lifecycle_contract import *
 from test_main_software_chain import old_map
 
@@ -13,12 +13,12 @@ def observe(new,screen,method,start,stop):
     u.mem_write(CFG,b'\x01' if stop else b'\0')
     u.mem_write(0x10001578,b'\x31\x31')
     word(u,0x2009c014,0xffffffff&~0x200&(~0x08000000 if stop else ~0x10000000))
-    event=[];pending=[];scan=V.SYMS['scan_run_stop'] if new else old_map()['scan_run_stop']
+    event=[];pending=[];scan=V.SYMS['input_scan_run_stop'] if new else old_map()['input_scan_run_stop']
     def code(m,a,n,user):
         if pending and a==pending[-1]:pending.pop();event.append(m.reg_read(UC_ARM_REG_R0))
         if a==scan:pending.append(m.reg_read(UC_ARM_REG_LR)&~1)
     u.hook_add(UC_HOOK_CODE,code)
-    call(u,new,'state_machine',(0,),budget=500000)
+    call(u,new,'ui_state_machine_process',(0,),budget=500000)
     assert event and event[0]==(8 if stop else 7),('未实际产生端子事件',screen,method,start,stop,event)
     return snapshot(u),display,trace.events,store.events,bytes(store.image),event
 
@@ -31,7 +31,7 @@ def main():
         for new in (False,True):
             u,store,display,trace=fixture(new,screen,2,0,1,1)
             u.mem_write(0x1000157d,b'\xfa');word(u,0x2009c034,0xfffeffff)
-            call(u,new,'state_machine',(0,),budget=500000)
+            call(u,new,'ui_state_machine_process',(0,),budget=500000)
             assert readword(u,FAULT)&0x4000,'真实外故障未置位'
             values.append((snapshot(u),display,trace.events,store.events,bytes(store.image)))
         assert values[0]==values[1];count+=1

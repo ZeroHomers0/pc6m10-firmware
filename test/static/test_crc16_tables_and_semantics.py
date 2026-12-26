@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
 # =============================================================================
-# test_crc16_semantics.py — host 虚拟数据测试：Modbus crc16 长度语义核对
+# test_crc16_semantics.py — host 虚拟数据测试：Modbus crc16_compute 长度语义核对
 #
-# 被测对象：firmware/src/08_uart3_modbus.c 的 crc16()（原 flash 0xAF64）
+# 被测对象：firmware/src/protocol/crc16.c 的 crc16_compute()（原 flash 0xAF64）
 #
 # 本测试验证的结论（2026-08-23 A/B 差分 + 机器码回放实证）：
-#   1) 固件两张 CRC 表（crc16_hi_tbl/lo_tbl）与原始 LPC1765.bin 的
+#   1) 固件两张 CRC 表（crc16_low_result_table/lo_tbl）与原始 LPC1765.bin 的
 #      flash 表（0x11034 / 0x11134）**逐字节一致** → S9 悬空表修复正确。
-#   2) 固件 crc16 算法循环 = `while(len != 0)`：处理**全部 len 字节**（标准
+#   2) 固件 crc16_compute 算法循环 = `while(len != 0)`：处理**全部 len 字节**（标准
 #      Modbus CRC）。原码 0xAF84 `movs r0,r4`(用于 bne 置 Z) → `sub.w r6,r4,#1`
 #      (**无 S 后缀，不置位**) → `uxtb r4,r6`(后减)。bne 的 Z 来自 movs 测试
 #      **减前**计数器，故 while(计数器!=0) 精确执行 len 次。旧读法把 sub.w 当
 #      置位 → 误判成 len-1，2026-08-23 A/B 差分已纠错。
-#   3) 调用方 modbus_dispatch 传 `crc16(FRAME, rx_len-2)`（0xB642 反汇编
-#      subs r0,#2 → uxtb r1 → bl crc16），rx_len 为含 CRC 的总帧长。
+#   3) 调用方 modbus_process_frame 传 `crc16_compute(FRAME, rx_len-2)`（0xB642 反汇编
+#      subs r0,#2 → uxtb r1 → bl crc16_compute），rx_len 为含 CRC 的总帧长。
 #      → 传 N 就校验全部 N 个数据字节（与标准一致，无需补偿）。
 #
 # 关键：本测试以【原始二进制真值】+ A/B 实测为基准，不用教科书 Modbus CRC 反推。
@@ -28,12 +28,12 @@ except Exception:
     pass
 
 def load_tables():
-    """从原始 bin 读 flash 表（与 src/crc16_table.c 内嵌表应一致）"""
+    """从原始 bin 读 flash 表（与 firmware/generated/crc16_tables.c 内嵌表应一致）"""
     b = open(BIN, 'rb').read()
     return b[0x11034:0x11034+256], b[0x11134:0x11134+256]
 
 def crc16_fw(data, length, hi, lo):
-    """按 08_uart3_modbus.c crc16 逐字节复现（处理全部 length 字节，标准）"""
+    """按 crc16.c crc16_compute 逐字节复现（处理全部 length 字节，标准）"""
     ch = 0xff; cl = 0xff
     for i in range(length):
         t = data[i] ^ cl
@@ -74,7 +74,7 @@ def main():
     check("bin 表 == 标准 Modbus CRC16(0xA001) 高字节表", hi_ok)
     check("bin 表 == 标准 Modbus CRC16(0xA001) 低字节表", lo_ok)
 
-    print("=== 2. crc16 长度语义（处理全部 len 字节 = 标准）===")
+    print("=== 2. crc16_compute 长度语义（处理全部 len 字节 = 标准）===")
     # 标准向量 '123456789' → 0x4B37（CRC-16/MODBUS 标准检核值）
     test = list(b"123456789")
     r_s = crc16_ref(test, 9)

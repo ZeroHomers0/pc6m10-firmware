@@ -1,19 +1,12 @@
 # -*- coding: utf-8 -*-
-# gen_strpool.py — 生成 firmware/src/strpool.c（GBK 字符串表 blob + 簇表 + strpool_map）
-# 2026-08-21 目标B W7a 行为等价验证
-#
-# 问题：反编译源码把 disp_string 第一实参直传**原固件 flash 字符串地址**（如 0x47dc）。
-#   GCC 重链接后这些地址处是指令字节而非 GBK 字符串 → 菜单/状态/提示全部乱码。
-# 修复：W7a 在此生成 strpool.c——把全部被 disp_string 引用的 flash 字符串区间原样拷进
-#   .rodata blob；运行时 strpool_map(addr) 把 flash 地址映射为 blob 内偏移。未命中（RAM 等）
-#   原样返回。disp_string 入口调用 strpool_map 即可，调用点零改动。
-#
-# 复用 gen_globals.py 的 BIN 读取（ROOT/BIN/FLASH_LEN），dword()/classify() 同款。
-# 策略：地址清单 = src/*.c + stub.c 中 disp_string 第一实参（裸/base±off/cast，大小写混合）
-#   ，过滤 <0x400（误译残渣 0x25/0x41/0x56）+ 显式加 W7b 修正后的真实地址
-#   {0x7974('V'),0x7980('A'),0x86e0('%')}；每地址读串到 NUL（或 40 字节上限）定 end；
-#   聚类（间隙>0x40 分簇）；每簇抽 [min_addr, max_end]，整体拷入 blob。
-# 输出：firmware/src/strpool.c + docs/_strpool_report.txt（地址/簇/映射校验）
+"""生成 firmware/generated/ui_strings_zh_gbk.c。
+
+内容：原固件 GBK 字符串池 blob、地址簇表、产品信息/菜单文字覆写表，
+以及按原 Flash 地址解析字符串的 ui_string_resolve()。
+
+生成结果须保持字节级稳定：修改生成脚本或输入后应重新生成并运行完整
+双语专项与原始 BIN A/B 验证。
+"""
 import re, struct, sys, glob, os
 from pathlib import Path
 
@@ -23,14 +16,14 @@ ROOT = str(Path(__file__).resolve().parents[2])
 BIN = open(ROOT + r"\LPC1765.bin", "rb").read()
 FLASH_LEN = len(BIN)          # 0x40000 = 262144
 
-SCAN_FILES = glob.glob(ROOT + r"\firmware\src\*.c")
-# 生成产物 strpool.c 除外（避免重复扫描自身输出，尽管它不含 disp_string 调用）
-SCAN_FILES = [f for f in SCAN_FILES if not f.endswith("strpool.c") and not f.endswith("08_modbus_dispatch.c")]
-# 08_modbus_dispatch.c（W1a 还原）纯 Modbus 数值路径，Agent1 已确认无 disp_string —— 排除减噪。
+SCAN_FILES = glob.glob(ROOT + r"\firmware\src\**\*.c", recursive=True)
+# 生成产物 strpool.c 除外（避免重复扫描自身输出，尽管它不含 display_draw_string 调用）
+SCAN_FILES = [f for f in SCAN_FILES if not f.endswith("modbus_server.c")]
+# 08_modbus_dispatch.c（W1a 还原）纯 Modbus 数值路径，Agent1 已确认无 display_draw_string —— 排除减噪。
 
 # ── 1. 地址清单 ───────────────────────────────────────────────
 def addrs_from_src():
-    """扫描每行 disp_string 第一实参。格式（实证）：
+    """扫描每行 display_draw_string 第一实参。格式（实证）：
         0x754 / (int)0x4370 / 0x47dc + 0xc / 0x6514 - 0x3c / (int)0x4d9c + 0x10
       大小写混合（0x47dc vs 0x47F0）。只取行内第一个逗号前的第一实参，规避尾注释。"""
     found = set()
@@ -38,7 +31,7 @@ def addrs_from_src():
         src = open(fp, "rb").read().decode("utf-8", errors="replace")
         for line in src.splitlines():
             # 同一行可有多个调用（07_state_machine.c 大量使用此形式）。
-            for m in re.finditer(r'\bdisp_string\s*\(', line):
+            for m in re.finditer(r'\bdisplay_draw_string\s*\(', line):
                 first = line[m.end():].split(',', 1)[0]   # 该调用的第一实参
                 if '/*' in first or '//' in first:
                     continue
@@ -56,18 +49,18 @@ def addrs_from_src():
 
 def addrs_from_display_header():
     """读取显示地址表，支持业务代码通过语义宏引用字符串。"""
-    header = ROOT + r"\firmware\inc\firmware_display_strings.h"
+    header = ROOT + r"\firmware\include\app\ui_strings.h"
     src = open(header, "rb").read().decode("utf-8", errors="replace")
     return {
         int(match.group(1), 16)
-        for match in re.finditer(r"^#define\s+DISPLAY_[A-Z0-9_]+\s+0x([0-9a-fA-F]+)u\s*$", src, re.MULTILINE)
+        for match in re.finditer(r"^#define\s+UI_STR_[A-Z0-9_]+\s+0x([0-9a-fA-F]+)u\s*$", src, re.MULTILINE)
     }
 
 # W7b 修正后的真实单位字符地址（修正前 src 为误译 ASCII 值 0x56/0x41/0x25，扫描不到）
 EXTRA = {0x7974, 0x7980, 0x86e0}   # 'V' 过压/欠压 · 'A' IF/CT 过载 · '%' 三相平衡
 
 # ── 产品信息定制覆写（2026-09-01 用户要求）────────────────────────────
-# case9 产品版本信息屏 4 行文本：地址保持原固件 flash 地址，strpool_map 前置
+# case9 产品版本信息屏 4 行文本：地址保持原固件 flash 地址，ui_string_resolve 前置
 # 查表返回定制串（GBK 字节）。原厂内容：型号:（原厂型号略） / 版本:V2.0.2016 /
 # 厂商:SINEP0WER / 电话:18938061832。改这里并重新生成即可。
 PRODUCT_INFO_OVERRIDES = {
@@ -105,7 +98,7 @@ raw, addrs = addrs_final()
 
 # ── 2. 每地址串尾（读到 NUL 或 40 字节上限） ─────────────────
 # 注意：end 必须**含结尾 NUL**（返回 NUL 的下一字节），否则单字符簇（如 0x86e0 '%%'）
-#   在 blob 里缺尾 NUL → disp_string 读 '%%' 后会继续读到下一簇首字节，显示乱串。
+#   在 blob 里缺尾 NUL → display_draw_string 读 '%%' 后会继续读到下一簇首字节，显示乱串。
 #   len = end - start 即含 NUL 的字符串总长。
 def str_end(a):
     n = 0
@@ -151,21 +144,22 @@ def byt_str(data):
     return ''.join('%02x' % b for b in data)   # 交给 C 用 \x 前缀
 
 csrc = []
-csrc.append("/* 自动生成：tools/generation/generate_string_pool.py（目标B W7a）。勿手改。")
-csrc.append(" * GBK 字符串表 blob + 簇表 + strpool_map。")
-csrc.append(" * 反编译把 disp_string 第一实参直传原固件 flash 字符串地址；")
-csrc.append(" * GCC 重链接后该地址是指令字节。strpool_map 把 flash 地址映射到本 blob 内偏移。")
+csrc.append("/* 自动生成：tools/generation/generate_string_pool.py。请勿手工修改。")
+csrc.append(" * GBK 字符串表 blob + 簇表 + ui_string_resolve。")
+csrc.append(" * display_draw_string() 的字符串实参为原固件 Flash 地址；")
+csrc.append(" * ui_string_resolve() 将 Flash 地址映射到本 blob 内偏移。")
 csrc.append(" * 未命中（RAM/外设地址）原样返回。")
-csrc.append(" * 产品信息定制（2026-09-01 用户要求）：case9 版本屏 4 行文本覆写为定制内容")
-csrc.append(" * （型号/版本/厂商/电话）；2026-11-13 菜单文字定制。见 STRING_OVERRIDES。 */")
+csrc.append(" * 产品信息与菜单文字覆写表保持原固件显示地址，用于界面文案定制。")
+csrc.append(" * 见 STRING_OVERRIDES。 */")
 csrc.append("#include <stdint.h>")
-csrc.append("#include \"inc/firmware_api.h\"")
-csrc.append("#include \"inc/firmware_language.h\"")
+csrc.append("#include \"common/types.h\"")
+csrc.append("#include \"app/ui_strings.h\"")
+csrc.append("#include \"app/language.h\"")
 csrc.append("")
-csrc.append("typedef struct { uint32_t base; uint32_t len; const uint8_t *blob; } strpool_cluster_t;")
+csrc.append("typedef struct { uint32_t base; uint32_t len; const uint8_t *blob; } ui_gbk_cluster_t;")
 csrc.append("")
 # blob 用 \xNN 转义字符串字面量（GBK 双字节 0xA1-0xFF 均合法；每个 \x 恰 2 位，无贪婪歧义）
-csrc.append("static const uint8_t strpool_blob[%d + 1] =" % len(blob))
+csrc.append("static const uint8_t ui_gbk_blob[%d + 1] =" % len(blob))
 N = len(blob)
 # 每行约 64 个 \xNN
 lines = []
@@ -176,23 +170,23 @@ if not lines:
     lines.append('  ""')
 csrc.append("\n".join(lines) + ";")
 csrc.append("")
-csrc.append("static const strpool_cluster_t strpool_clusters[] = {")
+csrc.append("static const ui_gbk_cluster_t ui_gbk_clusters[] = {")
 for base, ln, off in records:
-    csrc.append("  {%d, %d, strpool_blob + %d}," % (base, ln, off))
+    csrc.append("  {%d, %d, ui_gbk_blob + %d}," % (base, ln, off))
 csrc.append("};")
 csrc.append("")
 
-# 产品信息与菜单文字定制覆写段（strpool_map 前置查表）
+# 产品信息与菜单文字定制覆写段（ui_string_resolve 前置查表）
 if STRING_OVERRIDES:
     ov_off = {}
     ovb = bytearray()
     for a in sorted(STRING_OVERRIDES):
         ov_off[a] = len(ovb)
         ovb += STRING_OVERRIDES[a].encode("gbk") + b"\x00"
-    csrc.append("/* 产品信息（2026-09-01）与菜单文字（2026-11-13）定制覆写（GBK 字节）。")
-    csrc.append(" * 地址保持原固件 flash 地址，strpool_map 前置查表返回定制串；")
-    csrc.append(" * 原厂内容仍在原簇 blob 中保留（未使用）。 */")
-    csrc.append("static const uint8_t strpool_override_blob[] =")
+    csrc.append("/* 产品信息与菜单文字定制覆写（GBK 字节）。")
+    csrc.append(" * 地址保持原固件 Flash 地址，ui_string_resolve() 前置查表返回定制串；")
+    csrc.append(" * 原厂内容仍在字符串池 blob 中保留（未使用）。 */")
+    csrc.append("static const uint8_t ui_text_override_blob[] =")
     ovlines = []
     for a in sorted(STRING_OVERRIDES):
         chunk = STRING_OVERRIDES[a].encode("gbk") + b"\x00"
@@ -200,14 +194,14 @@ if STRING_OVERRIDES:
                        '" /* %s */' % STRING_OVERRIDES[a])
     csrc.append("\n".join(ovlines) + ";")
     csrc.append("")
-    csrc.append("typedef struct { uint32_t addr; uint32_t off; } strpool_override_t;")
-    csrc.append("static const strpool_override_t strpool_override[] = {")
+    csrc.append("typedef struct { uint32_t addr; uint32_t off; } ui_text_override_t;")
+    csrc.append("static const ui_text_override_t ui_text_overrides[] = {")
     csrc.append("  " + ", ".join("{ 0x%04x, %d }" % (a, ov_off[a])
                                  for a in sorted(STRING_OVERRIDES)) + "};")
     csrc.append("")
     csrc.append("")
 
-csrc.append("uint32_t strpool_map(uint32_t addr)")
+csrc.append("uint32_t ui_string_resolve(uint32_t addr)")
 csrc.append("{")
 csrc.append("  uint32_t i;")
 csrc.append("  uint32_t mapped = addr;")
@@ -219,20 +213,20 @@ csrc.append("  if (addr == UI_TEXT_MENU_LANGUAGE) mapped = (uint32_t)menu_langua
 csrc.append("  else if (addr == UI_TEXT_LANGUAGE_TITLE) mapped = (uint32_t)language_title;")
 csrc.append("  else if (addr == UI_TEXT_LANGUAGE_ZH) mapped = (uint32_t)language_zh;")
 csrc.append("  else if (addr == UI_TEXT_LANGUAGE_EN) mapped = (uint32_t)language_en;")
-csrc.append("  for (i = 0; i < sizeof(strpool_clusters) / sizeof(strpool_clusters[0]); i++) {")
-csrc.append("    if (addr >= strpool_clusters[i].base && addr < strpool_clusters[i].base + strpool_clusters[i].len)")
-csrc.append("      mapped = (uint32_t)(strpool_clusters[i].blob + (addr - strpool_clusters[i].base));")
+csrc.append("  for (i = 0; i < sizeof(ui_gbk_clusters) / sizeof(ui_gbk_clusters[0]); i++) {")
+csrc.append("    if (addr >= ui_gbk_clusters[i].base && addr < ui_gbk_clusters[i].base + ui_gbk_clusters[i].len)")
+csrc.append("      mapped = (uint32_t)(ui_gbk_clusters[i].blob + (addr - ui_gbk_clusters[i].base));")
 csrc.append("  }")
 if STRING_OVERRIDES:
-    csrc.append("  for (i = 0; i < sizeof(strpool_override) / sizeof(strpool_override[0]); i++) {")
-    csrc.append("    if (addr == strpool_override[i].addr)")
-    csrc.append("      mapped = (uint32_t)(strpool_override_blob + strpool_override[i].off);")
+    csrc.append("  for (i = 0; i < sizeof(ui_text_overrides) / sizeof(ui_text_overrides[0]); i++) {")
+    csrc.append("    if (addr == ui_text_overrides[i].addr)")
+    csrc.append("      mapped = (uint32_t)(ui_text_override_blob + ui_text_overrides[i].off);")
     csrc.append("  }")
 csrc.append("  return ui_language_translate(addr, mapped);")
 csrc.append("}")
 csrc.append("")
 
-open(ROOT + r"\firmware\src\strpool.c", "w", encoding="utf-8").write("\n".join(csrc))
+open(ROOT + r"\firmware\generated\ui_strings_zh_gbk.c", "w", encoding="utf-8").write("\n".join(csrc))
 
 # ── 6. 报告 + 校验 ───────────────────────────────────────────
 OUT = []
@@ -245,7 +239,7 @@ for base, ln, off in records:
     OUT.append("  0x%04X  len=%3d  blob+0x%04X  首字节=0x%02X"
                % (base, ln, off, BIN[base]))
 OUT.append("")
-OUT.append("地址→映射校验（strpool_map 语义 = 返回 blob 内偏移）：")
+OUT.append("地址→映射校验（ui_string_resolve 语义 = 返回 blob 内偏移）：")
 dmap = {}
 for base, ln, off in records:
     for a in addrs_sorted:

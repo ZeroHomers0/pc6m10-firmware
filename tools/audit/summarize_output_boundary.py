@@ -8,7 +8,7 @@ baseline_path=ROOT/'evidence/reverse/reports/software_revalidation_2026-11-17/br
 baseline_inventory=json.loads(baseline_path.read_text(encoding='utf-8'))
 assert baseline_inventory['firmware_sha256']==j['firmware_sha256'],'不能把其它固件版本的基线覆盖并入本轮'
 assert baseline_inventory['original_sha256']==j['original_sha256'],'原BIN基线不一致'
-assert j['firmware_sha256']==hashlib.sha256((ROOT/'firmware/firmware.bin').read_bytes()).hexdigest(),'覆盖证据不属于当前镜像'
+assert j['firmware_sha256']==hashlib.sha256((ROOT/'firmware/build/firmware.bin').read_bytes()).hexdigest(),'覆盖证据不属于当前镜像'
 assert not j['failures'],'存在差异或观测失败，不能生成通过摘要'
 baseline=after=0;missing=[];closed=[]
 for addr,b in j['branches'].items():

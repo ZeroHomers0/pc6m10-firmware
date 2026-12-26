@@ -11,29 +11,29 @@ def main():
     j=json.loads((ROOT/'tmp/test_intervention_inventory.json').read_text(encoding='utf-8'))
     is12=(ROOT/'pc12m2_orig.bin').exists()
     proofs={
-        'DISPLAY_LAYER':(['test/emulation/test_numeric_leaf_contract.py','test/emulation/test_basic_navigation_bounds_contract.py'],
+        'UI_STR_LAYER':(['test/equivalence/test_numeric_leaf_contract.py','test/equivalence/test_basic_navigation_bounds_contract.py'],
             '显示替身只用于上层参数/顺序；数字函数真实执行至字符叶，原版完整渲染和定制字形另测。不得据替身证明GPIO整链。'),
-        'EEPROM_DEVICE':(['test/emulation/test_i2c_bit_contract.py','test/emulation/test_parameter_bank_profile_contract.py'],
+        'EEPROM_DEVICE':(['test/equivalence/test_i2c_bit_contract.py','test/equivalence/test_parameter_bank_profile_contract.py'],
             '旧寄存器/字节替身限于上层写入意图；持久介质、ACK/NACK/忙、位收发与重启装载分别真实执行验证。'),
-        'ADC_DEVICE':(['test/emulation/test_remaining_peripheral_contract.py','test/emulation/test_peripheral_polling.py'],
+        'ADC_DEVICE':(['test/equivalence/test_remaining_peripheral_contract.py','test/equivalence/test_peripheral_polling.py'],
             '旧start/wait替身限于扫描换算；最终按通道输入GDR，实际start/wait/scan及未就绪等待均执行。'),
-        'AUTH_MAIN_CUSTOM':(['test/emulation/test_auth_response_device_contract.py','test/emulation/test_main_modes_contract.py'],
+        'AUTH_MAIN_CUSTOM':(['test/equivalence/test_auth_response_device_contract.py','test/equivalence/test_main_modes_contract.py'],
             'main用外部认证结果边界替身；认证器24拍实际读取/延时与响应另测，永久放行单列PASS_CUSTOM，联锁不得绕过。'),
-        'DELAY_EQ_SUMMARY':(['test/emulation/test_password_inner_iteration_contract.py','tools/audit/completion_reset_inner_probe.py'],
+        'DELAY_EQ_SUMMARY':(['test/equivalence/test_password_inner_iteration_contract.py','tools/audit/completion_reset_inner_probe.py'],
             '仅缩短已证实纯空转内层；密码首轮1000、复位首轮2000真实执行，外层/喂狗/终态与精确自跳独立断言。不推导真实耗时。'),
-        'GPIO_MODEL':(['test/emulation/test_gpio_readback_probe_contract.py','test/emulation/test_peripheral_semantic_contract.py'],
+        'GPIO_MODEL':(['test/equivalence/test_gpio_readback_probe_contract.py','test/equivalence/test_peripheral_semantic_contract.py'],
             '用CODE指令观察规避FIO内存hook伪影；SET/CLR/W1C/NVIC为明示模型，WO三读回探针不证明硅片读取行为。'),
-        'EXECUTION_BOUNDARY':(['test/emulation/test_execution_completion.py','test/emulation/test_runner_hook_lifetime.py'],
+        'EXECUTION_BOUNDARY':(['test/equivalence/test_execution_completion.py','test/equivalence/test_runner_hook_lifetime.py'],
             '正常调用必须返回哨兵；预算耗尽拒绝。等待/自跳/半途观察须断言确切PC/次数，不与正常返回合并。'),
-        'STARTUP_ADAPTATION':(['test/emulation/test_reset_initialization_contract.py'],
+        'STARTUP_ADAPTATION':(['test/equivalence/test_reset_initialization_contract.py'],
             '固定原BIN散装载与GCC替代链从非零RAM执行至main；仅原IAR已核实8字节临时栈和独立SRAM1布局按ABI说明。'),
-        'FINITE_PREEMPTION':(['test/emulation/test_interrupt_preemption_contract.py','test/emulation/test_peripheral_semantic_contract.py'],
+        'FINITE_PREEMPTION':(['test/equivalence/test_interrupt_preemption_contract.py','test/equivalence/test_peripheral_semantic_contract.py'],
             'context保存/恢复模拟明确的共享store前后插入ISR；检查中断返回点与被中断上下文，不证明所有可能抢占。'),
         'NEGATIVE_CONTROL':(['tools/audit/branch_gap_negative_controls.py','tools/audit/completion_bounds_negative.py'],
             '缺陷注入/旧构建仅用于证明检出能力；不得计入正常等价；finally恢复镜像/符号，恢复后须通过。'),
         'OBSERVATION_ONLY':(['tools/audit/run_branch_gap_batch.py'],
             '分支/写迹采集不改业务值和PC；other后继失败，入口参数独立，失败批次不得进入增量基线。'),
-        'LAYERED_COMPOSITION':(['test/emulation/test_main_software_chain.py','test/emulation/test_menu_persistent_workflow.py'],
+        'LAYERED_COMPOSITION':(['test/equivalence/test_main_software_chain.py','test/equivalence/test_menu_persistent_workflow.py'],
             '参数种子与R0入参属于声明输入；显示/EEPROM/延时替身按各独立层契约组合，连续多拍保留SRAM，不以每拍重置掩盖累计误差。')}
     if is12:proofs['FINITE_PREEMPTION'][0][:]=[x for x in proofs['FINITE_PREEMPTION'][0] if (ROOT/x).exists()]
     special={
@@ -70,7 +70,7 @@ def main():
         else:
             role=special.get(name)
             if role is None:
-                if 'display' in name or 'numeric' in name or 'menu_text' in name:role='DISPLAY_LAYER'
+                if 'display' in name or 'numeric' in name or 'menu_text' in name:role='UI_STR_LAYER'
                 elif name.startswith(('test_','verify_','scan_')) or name in ('menu_complete_matrix.py','completion_state_probe.py','calibration_state_gap_probe.py'):role='LAYERED_COMPOSITION'
                 else:raise AssertionError(('未登记干预来源',r['source'],r['line']))
             evidence,reason=proofs[role]

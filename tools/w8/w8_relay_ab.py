@@ -3,15 +3,15 @@
 # =============================================================================
 # w8_relay_ab.py — 1-10 继电器/状态脚误吸合：原 BIN vs 编译固件 A/B 差分 + 上电预期
 #
-# 背景：state_machine 有两条吸合路径（07_state_machine.c）：
-#   · 375 行  if (*RUN != 0) fio0_pin22_ctrl(1)      —— RLY1 运行继电器（设计意图）
+# 背景：ui_state_machine_process 有两条吸合路径（07_state_machine.c）：
+#   · 375 行  if (*RUN != 0) bsp_gpio_p0_22_set(1)      —— RLY1 运行继电器（设计意图）
 #   · 397 行  if (*SYNC_2C != 1) { RLY3/RLY2/RLY1 }  —— 锁机强制三继电器全吸合
 # 其中 SYNC_2C(0x1000172C) = 锁机标志（旧地址证据槽 0x750；
 #   1=放行 / 0=锁机，README §关键语义澄清）。main() 认证段 01_startup.c:291
 #   强制置 1（抄板永久放行）→ 真实上电后 397 行恒不触发。
 #
 # 目的：A/B 差分验证——同一预置（无故障停机运行态）下，原 BIN(0x458C) 与
-#   编译固件(lookup state_machine) 对 FIO0SET/CLR（P0.20/21/22 继电器）的
+#   编译固件(lookup ui_state_machine_process) 对 FIO0SET/CLR（P0.20/21/22 继电器）的
 #   写序列完全一致；并按 SYNC_2C=1/0 分别断言上电预期（不吸合/吸合）。
 #
 # 注意：Unicorn 不模拟 FIO0SET→FIO0PIN 硬件联动，且 out_relay 用 RMW
@@ -37,8 +37,8 @@ from unicorn_harness import (parse_sections, lookup, FW, ROOT, FLASH_BASE,
                              FLASH_MAP, load_original, load_firmware, ORIG_BIN)
 
 # ── 地址与符号 ────────────────────────────────────────────────────────────────
-SM_ORIG = 0x458C                 # 原 BIN state_machine（反汇编 0000458c）
-SM_NEW  = lookup('state_machine')  # 编译固件（map 解析）
+SM_ORIG = 0x458C                 # 原 BIN ui_state_machine_process（反汇编 0000458c）
+SM_NEW  = lookup('ui_state_machine_process')  # 编译固件（map 解析）
 SYNC_2C = 0x1000172C             # 锁机标志（旧地址证据槽 0x750 / 0x108A4）
 FIO0_SET = 0x2009C018            # FIO0 SET
 FIO0_CLR = 0x2009C01C            # FIO0 CLR
@@ -85,7 +85,7 @@ def build_emu(loader):
 
 
 def run_case(loader, sm_addr, sync_val, run=0, key=0):
-    """跑 state_machine 一帧，hook FIO0SET/CLR 写。返回 (writes, err)。"""
+    """跑 ui_state_machine_process 一帧，hook FIO0SET/CLR 写。返回 (writes, err)。"""
     e = build_emu(loader)
     for addr, val, width in PRESET:
         e.mem_write(addr, int(val).to_bytes(width, 'little'))

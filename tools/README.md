@@ -1,86 +1,73 @@
 # 工具目录
 
+所有当前维护脚本均从仓库根目录运行，路径通过脚本位置或 `ROOT` 推导，禁止写死本机路径。
+
 ## 分类与工具清单
 
-### audit/ — 只读独立审计（不调用测试套件）
+### verification/ — 离线验证（当前主门禁）
 
 | 脚本 | 功能 |
 |---|---|
-| `codex_audit_crc_tables.py` | 独立比对 CRC 表 vs 原始固件 |
-| `codex_audit_function_coverage.py` | 原始函数入口 vs 可编译源码/ELF 覆盖 |
-| `codex_audit_globals.py` | 历史 DAT/PTR 字面量审计工具（不参与当前语义源码流程） |
-| `codex_audit_strpool.py` | `strpool.c` 映射簇 vs 原 BIN 独立核对 |
+| `verify_firmware_equivalence.py` | **主入口**：加载原始 BIN 与新 ELF，直接执行关键函数做 A/B 差分 |
+| `run_software_gates.py` | CI 软件门禁：镜像核对、完整回归、原 BIN A/B、定制/负向/扩展序列 |
+| `run_attested_entry.py` | 在验证入口加载镜像时核对金标准与当前镜像/ELF 节内容 |
+| `verify_menu_text.py`、`verify_backlight_timeout.py` | 菜单文案与背光超时专项验证 |
+| `verify_startup.py`、`verify_startup_adaptation_contract.py` | 启动链与启动适配契约 |
+| `check_readwidth.py`、`verify_readwidth_all.py` | 反汇编访问宽度与 `firmware_memory_map.h` 映射宽度一致性 |
+| `verify_periph_xref.py`、`verify_mem_xref.py` | 外设/SRAM 地址交叉引用核对 |
+| `verify_modbus_c.py`、`verify_sm_addresses.py` | Modbus 写分支、状态机地址专项核对 |
+| `verify_strpool.py`、`scan_state_machine_audit.py` | 字符串池与状态机审计辅助 |
 
-### generation/ — 从原 BIN/反编译生成源码或报告
+### generation/ — 生成源码/报告
 
 | 脚本 | 功能 |
 |---|---|
-| `extract_data_segments.py` | 提取数据段常量（字符串/查表/指针）→ `evidence/reverse/reports/_data_extract.txt` |
-| `extract_ram_data_image.py` | IAR 压缩 `.data` 解压 → `firmware/assets/ram_data_image.bin` + 校验 |
-| `generate_globals.py` | 历史 DAT_/PTR_ 生成工具（不参与当前语义源码流程） |
-| `generate_string_pool.py` | 生成 `strpool.c`（GBK blob + 簇表 + strpool_map） |
-| `locate_sram_mirrors.py` | 定位 SRAM `.data` 初始镜像 + 字符串池补扫（结论已并入 `extract_ram_data_image`） |
+| `generate_string_pool.py` | 生成 `firmware/generated/ui_strings_zh_gbk.c`（GBK 字符串池、簇表、覆写表、`ui_string_resolve()`） |
+| `extract_data_segments.py`、`extract_ram_data_image.py` | 提取数据段与原固件 SRAM `.data` 初始镜像 |
+| `locate_sram_mirrors.py` | 定位 SRAM 镜像与字符串池地址 |
+| `create_control_system_report.py` | 生成控制系统分析报告 |
+| `docx_to_markdown_local.py` | 本地 Word 转 Markdown 辅助 |
+
+历史 `generate_globals.py` 为一次性工具，不参与当前语义源码流程。
+
+### audit/ — 独立审计与门禁辅助
+
+| 脚本 | 功能 |
+|---|---|
+| `branch_gap_negative_controls.py` | 软件门禁负向控制/缺陷注入校验 |
+| `audit_crc_tables.py`、`audit_strpool.py`、`audit_function_coverage.py`、`audit_globals.py` | 原固件表、字符串、函数覆盖与历史全局符号审计 |
+| 其余 `completion_*`、`menu_*`、`modbus_*`、`lifecycle_*`、`branch_*` 等 | 历史/专项审计取证脚本，按对应分析报告使用 |
 
 ### docs/ — 文档生成
 
 | 脚本 | 功能 |
 |---|---|
-| `generate_pc6m_software_design_doc.py` | 重建 `docs/project/PC6M10_软件设计及开发文档_V1.1.docx`（支持 `--output` 指定路径，含结构/禁用表述/标题字体检查） |
+| `generate_pc6m_software_design_doc.py` | 生成软件设计及开发文档（含结构/禁用表述/标题检查） |
 
-### ghidra/ — Ghidra 辅助脚本
+### flash/ — 烧写辅助
 
-| 脚本 | 功能 |
+| 脚本/目录 | 功能 |
 |---|---|
-| `create_isr_functions.py` | 从向量表创建并命名 8 个 Cortex-M3 ISR 函数 |
+| `flash_release.sh`、`flash_release.ps1`、`flash_release.bat` | 发布固件打包与烧写辅助（烧写前须遵守 `操作文档.md` 安全前置） |
+| `package_flash_tool.py` | 打包固件/J-Link 烧写工具 zip |
 
-### maintenance/ — 源码符号、位宽和常量的机械维护
+### ghidra/ — Ghidra 分析辅助
 
-| 脚本 | 功能 |
-|---|---|
-| `apply_consts_08.py` / `09` / `12` | 对应 `.c` 的语义常量 → `consts.h` 宏 |
-| `fix_readwidth.py` | 历史 byte 槽位宽修复工具（当前语义映射已直接维护） |
-| `rename_locals.py` | 按函数边界做局部变量/参数重命名 |
-| `rename_symbols.py` | 历史全局变量语义化迁移工具（当前源码已完成迁移） |
+Ghidra 脚本与 Java 插件，仅用于原始逆向证据复核，不参与固件编译。
 
-### verification/ — 离线验证（当前主入口：`verify_firmware_equivalence.py`）
+### w8/ — 实机阶段辅助（历史/可选）
 
-| 脚本 | 功能 |
-|---|---|
-| `verify_firmware_equivalence.py` | **主入口**：直接执行原固件 vs 新 ELF 的关键函数 |
-| `check_readwidth.py` | 反汇编 strb/str vs 语义地址映射类型，找 byte 槽被定义 word |
-| `verify_mem_xref.py` | 模块 `.c` SRAM 访问 vs 金标准 ref，双向判漏 |
-| `verify_modbus_c.py` | `08_modbus_dispatch.c` 写分支 vs asm 分支表 |
-| `verify_periph_xref.py` | 外设地址（0x2xxxxxxx/0x4xxxxxxx）交叉引用验证 |
-| `verify_readwidth_all.py` | 反汇编自动提取 SRAM 访问宽度 vs 语义地址映射 |
-| `verify_sm_addresses.py` | `07_state_machine.c` SRAM 地址 vs 金标准 |
-| `verify_startup.py` | host 模拟 Reset_Handler 启动链路 |
-| `verify_strpool.py` | `strpool_map` 字符串映射正确性 |
-
-### w8/ — 实机阶段辅助
-
-| 脚本 | 功能 |
-|---|---|
-| `w8_analyze_wave.py` | 示波器 CSV → 触发脉宽/周期/间隔 → 电角度判定 |
-| `w8_backup_orig.py` | 原固件备份（只读，CRP + 双份 256 KiB + SHA 核对） |
-| `w8_isp_probe.py` | LPC17xx UART0 ISP 只读探测（autobaud + 只读命令） |
-| `w8_modbus_test.py` | Modbus-RTU 通信与语义验证（reg40-45 / 写注入 / reg61） |
-| `w8_serial_detect.py` | 枚举串口识别 USB-RS485 |
-| `w8_stack_sentinel.py` | SRAM 哨兵测中断负载下最低 MSP 栈水位 |
+串口、Modbus、波形、备份与栈水位分析脚本；W8 分级实测流程已废弃，当前仅作实机排障辅助。
 
 ### jlink/ — 免安装 J-Link 最小集
 
-`JLink.exe` + DLL + USB 驱动。**`JLink.exe` 是全项目 J-Link 唯一调用路径**，
-无需安装 J-Link 软件；所有 SWD 烧写/探测一律从这里调用（命令见 `操作文档.md` §4）。
+`JLink.exe` + DLL + USB 驱动，是项目唯一 J-Link 调用路径；命令见 `操作文档.md`。
 
-### archive/ — 一次性历史工具（仅供追溯，不作为当前流程入口）
+### legacy/ — 一次性历史工具（仅供追溯）
 
-| 脚本 | 功能 |
+| 子目录 | 内容 |
 |---|---|
-| `decompress_iar.py` | IAR `__iar_copy_data` 压缩解压器 |
-| `extract_decompressor.py` | 提取反汇编 0x100-0x164 区间（解压器权威反汇编） |
-| `extract_modbus_branches.py` | 提取 Modbus 写单寄存器分支表 |
+| `legacy/archive/` | 早期反编译/解压/分支表提取脚本 |
+| `legacy/maintenance/` | 历史批量重命名、局部改名、常量替换和读宽修复脚本 |
 
-## 规则
-
-- 所有当前脚本必须从脚本位置推导项目根目录，禁止写死 `D:\code\...`。
-- `archive/` 只读追溯，不作为当前流程入口。
+历史工具不参与当前构建和测试流程；原始证据保留在 `evidence/`。

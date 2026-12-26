@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 import test_state_lifecycle_contract as L
 from test_state_lifecycle_contract import *
 
@@ -12,7 +12,7 @@ def reset(new,screen,mask,enabled=True,real_first_inner=False):
     word(u,0x2009c034,0xffffffff&~0x20000)
     cs=Cs(CS_ARCH_ARM,CS_MODE_THUMB);cs.detail=True
     decoded={};feeds=[0];inner=[0];stopped=[False];selfhits={}
-    wd=V.SYMS['wd_feed'] if new else 0x238
+    wd=V.SYMS['watchdog_feed'] if new else 0x238
     def code(m,a,n,user):
         if a==wd:feeds[0]+=1
         if a not in decoded:
@@ -31,7 +31,7 @@ def reset(new,screen,mask,enabled=True,real_first_inner=False):
             if selfhits[a]==5:stopped[0]=True;m.emu_stop()
     u.hook_add(UC_HOOK_CODE,code)
     u.reg_write(UC_ARM_REG_R0,0);u.reg_write(UC_ARM_REG_LR,0x3ff01)
-    u.emu_start(address(new,'state_machine')|1,0x3ff00,count=1000000)
+    u.emu_start(address(new,'ui_state_machine_process')|1,0x3ff00,count=1000000)
     if enabled:
         assert stopped[0] and readword(u,FAULT)==0,'未实际清故障并进入自跳'
         # 原机while在循环前多比较一次，GCC do/while每次递增后比较；语义轮数均2000。

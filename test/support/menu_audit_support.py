@@ -23,7 +23,7 @@ def delay_specs():
         comparisons=[i for i in body_ins if i.mnemonic.startswith('cmp')]
         assert len(comparisons)==1
         specs.append((body,comparisons[0].address,branch.address+branch.size))
-    start=V.SYMS['sm6_delay_loop' if IS12 else 'delay_for_password_feedback']
+    start=V.SYMS['sm6_delay_loop' if IS12 else 'ui_delay_for_password_feedback']
     ins=list(cs.disasm(V.NEW[start:start+0x70],start))
     compare=next(i.address for i in ins if i.mnemonic.startswith('cmp') and '#0x3e8' in i.op_str)
     return specs,(start,compare,0x3ff00)
@@ -37,7 +37,7 @@ def prove_delay(new,spec):
     u=V.machine(new);map_watchdog(u);word(u,OUT,0);word(u,INNER,77);feeds=[0]
     def hook(m,a,n,user):
         if a==spec[1]:word(m,INNER,1000);m.reg_write(UC_ARM_REG_R3 if new else UC_ARM_REG_R0,1000)
-        if a==(V.SYMS['wd_feed'] if new else 0x238):feeds[0]+=1
+        if a==(V.SYMS['watchdog_feed'] if new else 0x238):feeds[0]+=1
     u.hook_add(UC_HOOK_CODE,hook);u.reg_write(UC_ARM_REG_LR,0x3ff01)
     u.emu_start(spec[0]|1,spec[2],count=2000000)
     assert u.reg_read(UC_ARM_REG_PC)==spec[2],'密码延时未完整退出'
@@ -49,13 +49,13 @@ def install(u,new,store,attach_store=True):
     map_watchdog(u)
     calls=[];delays=[]
     table=dict(DISPLAY12 if IS12 else DISPLAY6)
-    table.update({0x942 if IS12 else 0x992:'disp_clear',0x40b0 if IS12 else 0x427c:'disp_splash_screen',
-                  0xd44 if IS12 else 0xd94:'disp_digit',0xaf4 if IS12 else 0xb44:'disp_render_char8'})
+    table.update({0x942 if IS12 else 0x992:'display_clear',0x40b0 if IS12 else 0x427c:'display_show_main_screen',
+                  0xd44 if IS12 else 0xd94:'display_draw_digit',0xaf4 if IS12 else 0xb44:'display_draw_char8'})
     if new:table={V.SYMS[name]:name for name in table.values()}
     compares={s[1] for s in SPECS}
     def code(m,a,n,user):
         if a in table:
-            name=table[a];argc=0 if name in ('disp_clear','disp_splash_screen') else 1 if name=='disp_digit' else 4
+            name=table[a];argc=0 if name in ('display_clear','display_show_main_screen') else 1 if name=='display_draw_digit' else 4
             args=tuple(m.reg_read(r) for r in (UC_ARM_REG_R0,UC_ARM_REG_R1,UC_ARM_REG_R2,UC_ARM_REG_R3))[:argc]
             calls.append((name,*args));m.reg_write(UC_ARM_REG_PC,m.reg_read(UC_ARM_REG_LR))
         elif new and a==NEW_DELAY[0]:

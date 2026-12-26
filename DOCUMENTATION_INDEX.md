@@ -1,5 +1,7 @@
 # 文档索引
 
+> **2026-12-26 标准结构重构**：[编码规范](docs/project/CODING_STANDARD.md)、[架构与目录结构](docs/project/ARCHITECTURE.md)、[重构追溯与验证](docs/project/REFACTOR_TRACEABILITY_2026-12-26.md)。活动固件改为 `firmware/{include,src,generated,startup,linker,build}` 标准分层；地址映射统一为 `include/memory/firmware_memory_map.h` 左值宏；函数/类型/枚举/常量/字符串宏统一命名并清理逆向过程注记；构建产物在 `firmware/build/`。完整回归 84/84、原 BIN A/B 与扩展软件门禁通过；BIN 64420 B，SHA-256 `aaf87de6…63842e`；未烧写/实机。
+
 > **2026-12-01 双语菜单固件**：[设计、中英对照与验证](docs/analysis/BILINGUAL_MENU_2026-12-01.md)。基本参数第 9 项新增语言选择，English 模式按 162 条地址映射替换显示串；语言存 EEPROM 0xff。构建 text 63948/data 0/bss 2192、BIN 64508 B、SHA `BE41E34B…B55C50`；完整原 BIN A/B 与双语专项通过，未烧写/实机。维护说明见 [双语界面维护](docs/analysis/BILINGUAL_UI_MAINTENANCE.md)。
 
 > **2026-11-18 CI目录适配**：[首轮远端失败、修正与任意目录名A/B验证](docs/analysis/CI_CHECKOUT_PORTABILITY_2026-11-18.md)。本地完整门禁结果保留；修正两处目录名假设，等待对应提交远端复跑。

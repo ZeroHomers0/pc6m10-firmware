@@ -2,7 +2,7 @@
 import sys,json,hashlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation'),str(ROOT/'tools/audit')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence'),str(ROOT/'tools/audit')]
 from software_ab_support import *
 import menu_complete_matrix as M
 import test_auth_response_device_contract as A

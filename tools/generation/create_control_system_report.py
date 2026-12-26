@@ -153,8 +153,8 @@ def build():
     table(doc, ["层级", "主要功能", "硬件或程序模块"], [
         ["测量层", "采集IA、IB、IC、Ug、IF、Uf并平均、缩放和标定", "ADC0及05_adc.c"],
         ["同步层", "接收三相同步下降沿，判断相位、缺相和工频状态", "EINT1、EINT2、EINT3"],
-        ["输入层", "按键、RUN、STOP、急停、外部故障及复位去抖", "03_input_debounce.c"],
-        ["控制层", "状态机、软起停、恒压恒流切换、PID和限幅", "07_state_machine.c、09_output_stage.c、12_closed_loop.c"],
+        ["输入层", "按键、RUN、STOP、急停、外部故障及复位去抖", "src/app/input.c"],
+        ["控制层", "状态机、软起停、恒压恒流切换、PID和限幅", "src/app/ui_state_machine.c、src/app/output_stage.c、src/app/closed_loop.c"],
         ["触发层", "把控制量换算为同步后的触发延时和门极脉冲序列", "TIMER2、TIMER1及触发GPIO"],
         ["通信存储", "参数、测量、状态和故障远程读写，参数掉电保存", "UART3、RS485、AT24C02"],
     ], [2.0, 7.8, 6.0])
@@ -296,14 +296,14 @@ def build():
 
     heading(doc, "主要程序证据")
     table(doc, ["文件", "证据内容"], [
-        ["PC6M-10 firmware src 01_startup.c", "上电初始化 主循环 认证 联锁 看门狗"],
-        ["PC6M-10 firmware src 05_adc.c", "六通道ADC扫描 平均 量程和标定换算"],
-        ["PC6M-10 firmware src 07_state_machine.c", "运行 故障 缺相 复位 菜单和继电器处理"],
-        ["PC6M-10 firmware src 09_output_stage.c", "软起停 保护 恒压恒流切换 触发角和定时器"],
-        ["PC6M-10 firmware src 12_closed_loop.c", "分区变增益离散PID及有符号误差链"],
+        ["PC6M-10 firmware src/app/main.c", "上电初始化 主循环 认证 联锁 看门狗"],
+        ["PC6M-10 firmware src/drivers/adc.c", "六通道ADC扫描 平均 量程和标定换算"],
+        ["PC6M-10 firmware src/app/ui_state_machine.c", "运行 故障 缺相 复位 菜单和继电器处理"],
+        ["PC6M-10 firmware src/app/output_stage.c", "软起停 保护 恒压恒流切换 触发角和定时器"],
+        ["PC6M-10 firmware src/app/closed_loop.c", "分区变增益离散PID及有符号误差链"],
         ["PC6M-10 docs analysis UART3_PROTOCOL.md", "Modbus物理层 帧格式 寄存器和异常码"],
         ["PC6M-10 docs analysis MENU_PARAMETER_MAPPING.md", "基本 保护 通信 PID和相位菜单映射"],
-        ["PC12M-2 firmware src 09_output_stage.c", "十二路触发序列和PC12M-2独立原固件证据"],
+        ["PC12M-2 firmware src/app/output_stage.c", "十二路触发序列和PC12M-2独立原固件证据"],
         ["PC12M-2 docs analysis HARDWARE_VERIFICATION_2026-08-31.md", "十二路GPIO 同步输入和板级事实边界"],
     ], [6.6, 9.2])
 

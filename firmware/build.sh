@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-# firmware/build.sh — 目标B 骨架构建（等价于 make，无需 make 在 PATH）
+# firmware/build.sh — 统一固件构建入口
 # 用法：bash build.sh
-# 产出：firmware.elf / firmware.hex / firmware.bin / firmware.map
+# 产出：build/firmware.elf / firmware.hex / firmware.bin / firmware.map
 # =============================================================================
 set -e
 cd "$(dirname "$0")"
 
-# 工具链自动定位：约定版本(14.2 rel1)优先 → 常见安装目录最新版本 → PATH
+# 工具链自动定位：约定版本优先 → 常见安装目录 → PATH
 TC=""
 TC_OLD="/c/Program Files (x86)/Arm GNU Toolchain arm-none-eabi/14.2 rel1/bin"
 if [ -d "$TC_OLD" ]; then
@@ -31,6 +31,7 @@ if [ -z "$TC" ]; then
 fi
 CC="$TC/arm-none-eabi-gcc"
 OBJCOPY="$TC/arm-none-eabi-objcopy"
+SIZE="$TC/arm-none-eabi-size"
 
 read -r -a COMMON_FLAGS < compiler_flags.txt
 CPU_FLAGS=()
@@ -40,26 +41,29 @@ for flag in "${COMMON_FLAGS[@]}"; do
   esac
 done
 
-rm -f *.o src/*.o firmware.elf firmware.hex firmware.bin firmware.map
+BUILD_DIR=build
+rm -rf "$BUILD_DIR"
+mkdir -p "$BUILD_DIR/obj"
 
 echo "== 编译 =="
-"$CC" "${COMMON_FLAGS[@]}" -c -o startup.o startup.s
-"$CC" "${COMMON_FLAGS[@]}" -c -o data_image.o data_image.s
-for f in src/*.c; do
-  echo "  $f"
-  "$CC" "${COMMON_FLAGS[@]}" -c -o "${f%.c}.o" "$f"
-done
+"$CC" "${COMMON_FLAGS[@]}" -c -o "$BUILD_DIR/obj/startup.o" startup/startup_lpc1765.s
+"$CC" "${COMMON_FLAGS[@]}" -c -o "$BUILD_DIR/obj/data_image.o" startup/data_image.s
+while IFS= read -r source; do
+  obj="$BUILD_DIR/obj/${source%.c}.o"
+  mkdir -p "$(dirname "$obj")"
+  echo "  $source"
+  "$CC" "${COMMON_FLAGS[@]}" -c -o "$obj" "$source"
+done < <(find src generated -name '*.c' -print | sort)
 
 echo "== 链接 =="
-"$CC" "${CPU_FLAGS[@]}" -T lpc1765.ld -nostdlib -o firmware.elf *.o src/*.o \
-    -lgcc -Wl,--gc-sections -Wl,-Map,firmware.map
+"$CC" "${CPU_FLAGS[@]}" -T linker/lpc1765.ld -nostdlib -o "$BUILD_DIR/firmware.elf" \
+    $(find "$BUILD_DIR/obj" -name '*.o' -print | sort) \
+    -lgcc -Wl,--gc-sections -Wl,-Map,"$BUILD_DIR/firmware.map"
 
 echo "== 产物 =="
-"$OBJCOPY" -O ihex firmware.elf firmware.hex
-# --gap-fill 0xFF：CRP 占位引入的 0xCC..0x2FB 间隙（以及任何未用区）以 0xFF
-# 填充，与 Flash 擦除态一致，避免 J-Link 把无关的 0x00 写进该区域。
+"$OBJCOPY" -O ihex "$BUILD_DIR/firmware.elf" "$BUILD_DIR/firmware.hex"
 "$OBJCOPY" --gap-fill 0xFF -O binary \
     --only-section=.isr_vector --only-section=.crp --only-section=.text --only-section=.fw_image \
-    firmware.elf firmware.bin
-"$TC/arm-none-eabi-size" firmware.elf
-echo "OK: firmware.elf / firmware.hex / firmware.bin"
+    "$BUILD_DIR/firmware.elf" "$BUILD_DIR/firmware.bin"
+"$SIZE" "$BUILD_DIR/firmware.elf"
+echo "OK: $BUILD_DIR/firmware.elf / firmware.hex / firmware.bin / firmware.map"

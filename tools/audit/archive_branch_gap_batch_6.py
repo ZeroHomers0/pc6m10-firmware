@@ -20,14 +20,14 @@ def main():
         assert current['batch_exit_code']==0 and current['baseline_inventory_sha256']==digest(previous),'增量证据链未通过或被替换'
         assert current['firmware_sha256']==before['firmware_sha256'] and current['original_sha256']==before['original_sha256']
         previous=p
-    assert digest(ROOT/'firmware/firmware.bin')==current['firmware_sha256'],'当前镜像不是本批执行版本'
+    assert digest(ROOT/'firmware/build/firmware.bin')==current['firmware_sha256'],'当前镜像不是本批执行版本'
     golden=ROOT/('pc12m2_orig.bin' if (ROOT/'pc12m2_orig.bin').exists() else 'LPC1765.bin')
     assert digest(golden)==current['original_sha256'],'原BIN被改变'
     log=(ROOT/'tmp/branch_gap_batch_6_regression.log').read_text(encoding='utf-8',errors='replace')
     match=re.search(r'模块通过 (\d+)/(\d+)',log);assert match and match[1]==match[2]
     assert 'Traceback (most recent call last)' not in log,'最终回归包含未解释异常'
     ab=(ROOT/'tmp/branch_gap_batch_6_ab.log').read_text(encoding='utf-8',errors='replace')
-    assert 'Traceback (most recent call last)' not in ab and 'DISPLAY_FULL_EXEC: PASS' in ab and 'XO_FONT: PASS' in ab
+    assert 'Traceback (most recent call last)' not in ab and 'UI_STR_FULL_EXEC: PASS' in ab and 'XO_FONT: PASS' in ab
     closed=[];pending=[]
     for addr,b in current['branches'].items():
         assert b['outcomes']['other']==0,('异常分支后继',addr)

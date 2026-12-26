@@ -24,13 +24,17 @@ for menu,item,edit,key in itertools.product(menus,(0,1,3),(0,1),keys):
   u.mem_write(0x10001624,b"\0"*4);u.mem_write(0x10001628,b"\0")
   u.mem_write(0x10001660,struct.pack('<I',90))
   for a in (0x2009c014,0x2009c034):u.mem_write(a,b"\xff"*4)
-  names=[n for n in oldnames if n.startswith('disp_')]+['Delay','param_sync_live_to_eeprom','i2c_write_reg','i2c_delay','auth_challenge','auth_retry','adc0_scan_channels']
-  skip={(V.SYMS[n] if new else oldnames[n]) for n in names if n in V.SYMS and n in oldnames}
+  if new:
+   extra=['delay_busy_loops','parameters_sync_to_eeprom','i2c_write_reg','i2c_delay','auth_challenge','auth_retry','adc0_scan_channels']
+   skip={V.SYMS[n] for n in [n for n in V.SYMS if n.startswith('display_')]+extra if n in V.SYMS}
+  else:
+   extra=['Delay','param_sync_live_to_eeprom','i2c_write_reg','i2c_delay','auth_challenge','auth_retry','adc0_scan_channels']
+   skip={oldnames[n] for n in [n for n in oldnames if n.startswith('disp_')]+extra if n in oldnames}
   def hook(m,a,n,x):
    if a in skip:m.reg_write(UC_ARM_REG_PC,m.reg_read(UC_ARM_REG_LR))
   u.hook_add(UC_HOOK_CODE,hook);u.reg_write(UC_ARM_REG_R0,key)
   try:
-   u.emu_start((V.SYMS['state_machine'] if new else 0x458c)|1,0x3ff00,count=200000)
+   u.emu_start((V.SYMS['ui_state_machine_process'] if new else 0x458c)|1,0x3ff00,count=200000)
    pair.append((u.reg_read(UC_ARM_REG_PC)==0x3ff00,bytes(u.mem_read(0x10000000,0x29c8))))
   except Exception as e:
    pair.append(('ERROR',str(e)))

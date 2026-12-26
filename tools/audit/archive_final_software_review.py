@@ -11,7 +11,7 @@ def git(*args):return subprocess.check_output(['git',*args],cwd=ROOT)
 def main():
     OUT.mkdir(exist_ok=True,parents=True)
     (OUT/'.gitattributes').write_bytes(b'* -text whitespace=cr-at-eol,-blank-at-eof,-blank-at-eol\n')
-    is12=(ROOT/'pc12m2_orig.bin').exists();fw=ROOT/'firmware/firmware.bin'
+    is12=(ROOT/'pc12m2_orig.bin').exists();fw=ROOT/'firmware/build/firmware.bin'
     inventory=data('completion_closed_inventory.json');gates=data('completion_final_gates.json')
     assert digest(fw)==inventory['firmware_sha256']==gates['firmware_sha256'] and gates['status']=='PASS'
     assert digest(ROOT/('pc12m2_orig.bin' if is12 else 'LPC1765.bin'))==inventory['original_sha256']
@@ -42,7 +42,7 @@ def main():
     assert set(accepted)==set(sources),('存在未验证的当前测试模块',set(sources)-set(accepted),set(accepted)-set(sources))
     if is12:
         ab=(ROOT/'tmp/completion_official_unmasked_ab.log').read_text(encoding='utf-8',errors='replace')
-        assert 'DISPLAY_FULL_EXEC: PASS cases=4' in ab and 'DISPLAY_SCREEN_STATIC: PASS' in ab and 'Traceback' not in ab
+        assert 'UI_STR_FULL_EXEC: PASS cases=4' in ab and 'UI_STR_SCREEN_STATIC: PASS' in ab and 'Traceback' not in ab
     # 原日志和前置失败保留原字节；不把旧镜像台账并入本次动态统计。
     for p in (ROOT/'tmp').glob('completion_*'):
         if p.is_file() and p.suffix in ('.json','.log','.txt'):shutil.copyfile(p,OUT/p.name)
@@ -65,7 +65,7 @@ def main():
     manifest={'project':ROOT.name,'date':'2026-11-18','HEAD':git('rev-parse','HEAD').decode().strip(),
         'branch':git('branch','--show-current').decode().strip(),'working_tree_status':git('status','--short').decode('utf-8',errors='replace'),
         'original_sha256':inventory['original_sha256'],'firmware_sha256':digest(fw),'firmware_bytes':fw.stat().st_size,
-        'firmware_elf_sha256':digest(ROOT/'firmware/firmware.elf'),'python':platform.python_version(),
+        'firmware_elf_sha256':digest(ROOT/'firmware/build/firmware.elf'),'python':platform.python_version(),
         'unicorn':unicorn.__version__,'capstone':capstone.__version__,
         'regression_composition':runs,'current_modules_passed':len(accepted),'module_results':accepted,
         'raw_branch_summary':inventory['summary'],'branch_classification':branches['classification'],

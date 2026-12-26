@@ -23,13 +23,13 @@ for reg,val,sel in cases:
   u=V.machine(new);u.mem_write(0x100016ff,b'\1');u.mem_write(0x10001790,b'\5');u.mem_write(0x10001792,b'\10');u.mem_write(0x100022a4,frame)
   if sel is not None:
    u.mem_write(0x1000170e,bytes((20,20,sel,80,60,70,50,60,40,50,30)))
-  tx=V.SYMS['uart3_tx_byte'] if new else 0xae0c;sync=V.SYMS['param_sync_live_to_eeprom'] if new else 0x35f2;i2c=V.SYMS['i2c_write_reg'] if new else 0x1e88;counts=[]
+  tx=V.SYMS['uart3_tx_byte'] if new else 0xae0c;sync=V.SYMS['parameters_sync_to_eeprom'] if new else 0x35f2;i2c=V.SYMS['i2c_write_reg'] if new else 0x1e88;counts=[]
   def hook(m,a,n,x):
    if a==tx:counts.append(m.reg_read(UC_ARM_REG_R0))
    if a in (tx,sync,i2c):m.reg_write(UC_ARM_REG_PC,m.reg_read(UC_ARM_REG_LR))
   u.hook_add(UC_HOOK_CODE,hook);u.reg_write(UC_ARM_REG_R0,0)
   try:
-   u.emu_start((V.SYMS['modbus_dispatch'] if new else 0xb642)|1,0x3ff00,count=100000)
+   u.emu_start((V.SYMS['modbus_process_frame'] if new else 0xb642)|1,0x3ff00,count=100000)
    pair.append((u.reg_read(UC_ARM_REG_PC)==0x3ff00,counts,bytes(u.mem_read(0x10001624,0x11c))+bytes(u.mem_read(0x1000177c,0x14))+bytes(u.mem_read(0x1000236c,counts[-1] if counts else 0))))
   except Exception as e:pair.append(('ERROR',str(e)))
  count+=1

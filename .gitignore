@@ -3,7 +3,8 @@
 # 原则：提交「资产/源码/文档/脚本」，排除「构建产物 / Ghidra 临时工程 / 可重建镜像」
 # =============================================================================
 
-# —— 构建产物（firmware/build.sh 生成，可重建）——
+# —— 构建产物（firmware/build.sh 输出到 firmware/build/，可重建）——
+firmware/build/
 firmware/*.o
 firmware/src/*.o
 firmware/*.hex

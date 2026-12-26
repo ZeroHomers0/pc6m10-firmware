@@ -9,6 +9,6 @@ PointerAlignment: Right
 AlignAfterOpenBracket: Align
 AllowShortFunctionsOnASingleLine: Empty
 AllowShortIfStatementsOnASingleLine: Never
-AllowShortLoopsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
 SortIncludes: Never
 

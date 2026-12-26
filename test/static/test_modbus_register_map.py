@@ -2,8 +2,8 @@
 # =============================================================================
 # test_modbus_regmap.py — host 虚拟数据测试：Modbus 寄存器读写映射对称性
 #
-# 被测对象：firmware/src/08_uart3_modbus.c 的 modbus_read_reg(0xAF94) /
-#           modbus_write_multi(0xB2E0)
+# 被测对象：firmware/src/protocol/modbus_registers.c 的 modbus_read_register(0xAF94) /
+#           modbus_write_registers(0xB2E0)
 #
 # 验证：集中描述表覆盖协议寄存器，且读写位宽保持一致。
 # 读写表允许协议规定的有意非对称映射（例如活动 PID 增益的读回与 profile4 写入）。
@@ -12,9 +12,8 @@
 import re, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-MOD  = os.path.join(ROOT, 'firmware', 'src', '08_uart3_modbus.c')
-MAPS = [os.path.join(ROOT, 'firmware', 'inc', 'firmware_state.h'),
-        os.path.join(ROOT, 'firmware', 'inc', 'firmware_parameters.h')]
+MOD  = os.path.join(ROOT, 'firmware', 'src', 'protocol', 'modbus_registers.c')
+MAPS = [os.path.join(ROOT, 'firmware', 'include', 'memory', 'firmware_memory_map.h')]
 try:
     sys.stdout.reconfigure(encoding='utf-8')
 except Exception:
@@ -35,7 +34,7 @@ def parse_case(lit):
 def symbols(text):
     out = {}
     for m in re.finditer(
-            r'#define\s+([A-Za-z0-9_]+)\s+\(\(volatile\s+(uint(?:8|16|32)_t)\s*\*\)\s*(0x[0-9a-fA-F]+)',
+            r'#define\s+([A-Za-z0-9_]+)\s+\(\*\(volatile\s+(uint(?:8|16|32)_t)\s*\*\)\s*(0x[0-9a-fA-F]+)',
             text):
         out[m.group(1)] = (m.group(3).lower(), int(m.group(2)[4:-2]))
     return out
@@ -43,12 +42,12 @@ def symbols(text):
 def descriptor_map(text, table_name):
     """解析 `[reg] = { address, PARAMETER_STORAGE_* }` 描述表。"""
     start = text.index(table_name)
-    tail = text.index('\n};', start)
+    tail = text.index('};', start)
     body = text[start:tail]
     out = {}
     for m in re.finditer(
             r"\[0x([0-9a-fA-F]+)\]\s*=\s*\{\s*"
-            r"([A-Za-z0-9_]+|0)\s*,\s*"
+            r"\(?\s*&?\s*([A-Za-z0-9_]+|0)\s*\)?\s*,\s*"
             r"(PARAMETER_STORAGE_(?:BYTE|WORD)|0)\s*\}", body):
         out[int(m.group(1), 16)] = (m.group(2), m.group(3))
     return out

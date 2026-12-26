@@ -2,7 +2,7 @@
 import sys,itertools,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation'),str(ROOT/'tools/audit')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence'),str(ROOT/'tools/audit')]
 from software_ab_support import *
 import menu_complete_matrix as M
 from test_menu_parameter_gap_contract import compare
@@ -30,7 +30,7 @@ def frequency(new,value,key,level,equal):
     u.mem_write(0x1000157b,b'\x0f');word(u,0x2009c014,0x200 if level else 0)
     trace=StoreTrace(u,((0x2009c000,0x2009c100),),cache=M.CACHES[new])
     u.reg_write(UC_ARM_REG_R0,key);u.reg_write(UC_ARM_REG_LR,0x3ff01)
-    V.run(u,V.SYMS['freq_adjust_sync'] if new else FREQ_OLD,max_insn=300000)
+    V.run(u,V.SYMS['frequency_adjust_process'] if new else FREQ_OLD,max_insn=300000)
     return bytes(u.mem_read(0x10000000,0x2600)),calls,trace.events,store.events,bytes(store.image)
 
 def main():

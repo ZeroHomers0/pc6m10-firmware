@@ -6,7 +6,7 @@
 import re, sys, os
 sys.stdout.reconfigure(encoding='utf-8')
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-c = open(os.path.join(ROOT, 'firmware', 'src', '08_modbus_dispatch.c'), encoding='utf-8').read()
+c = open(os.path.join(ROOT, 'firmware', 'src', 'protocol', 'modbus_server.c'), encoding='utf-8').read()
 
 # ── 1. 解析 C：case 0xNN: ... 直到下一个 case / default ──
 cases = {}
@@ -29,7 +29,7 @@ if cur is not None:
 
 # ── 2. 解析 asm 分支表 ──
 tab = {}
-for l in open(os.path.join(ROOT, 'evidence', 'reverse', 'state_machine', '_modbus_branches.txt'), encoding='utf-8'):
+for l in open(os.path.join(ROOT, 'evidence', 'reverse', 'reports', '_modbus_branches.txt'), encoding='utf-8'):
     if not l.startswith('0x10'):      # 注意：0x1010 前缀是 '0x101'，勿用 '0x100'
         continue
     p = l.split()

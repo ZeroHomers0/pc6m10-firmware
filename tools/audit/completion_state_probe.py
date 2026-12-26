@@ -2,7 +2,7 @@
 import sys,itertools
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/emulation'),str(ROOT/'tools/audit')]
+sys.path[:0]=[str(ROOT/'test/support'),str(ROOT/'test/equivalence'),str(ROOT/'tools/audit')]
 from software_ab_support import *
 import menu_complete_matrix as M
 from test_menu_parameter_gap_contract import compare
@@ -64,7 +64,7 @@ def main():
             word(u,0x2009c014,0xffffffff&~0x200&(~0x40 if not level else 0xffffffff)&(~0x10000000 if start else ~0x08000000))
             states=[]
             for tick in range(3):
-                call(u,new,'state_machine',(0,),budget=300000)
+                call(u,new,'ui_state_machine_process',(0,),budget=300000)
                 states.append(bytes(u.mem_read(0x10000000,0x2900)))
             results.append((states,display,trace.events,store.events,bytes(store.image)))
         assert results[0]==results[1],('aux-terminal',screen,aux,estop,mode,cached,level,start);count+=1
@@ -73,7 +73,7 @@ def main():
         u,store,display,trace=L.fixture(new,1,2,0,1,1)
         word(u,0x100015d8,51);word(u,0x100015dc,50);u.mem_write(0x1000157b,b'\x0f')
         word(u,0x2009c014,0xffffffff)
-        call(u,new,'state_machine',(0,));results.append((bytes(u.mem_read(0x10000000,0x2900)),display,trace.events,store.events,bytes(store.image)))
+        call(u,new,'ui_state_machine_process',(0,));results.append((bytes(u.mem_read(0x10000000,0x2900)),display,trace.events,store.events,bytes(store.image)))
     assert results[0]==results[1],'手动给定与影子不同必须真实持久化';count+=1
     # 去抖：六输入全部组合，计数25锁存/250饱和及慢键计数边界。
     lookup=old_map()
@@ -86,7 +86,7 @@ def main():
             for i,(a,b) in enumerate(pins):
                 if bits&(1<<i):levels[a]&=~b
             for a,v in levels.items():word(u,a,v)
-            u.reg_write(UC_ARM_REG_LR,0x3ff01);V.run(u,V.SYMS['input_scan_state'] if new else lookup['input_scan_state'])
+            u.reg_write(UC_ARM_REG_LR,0x3ff01);V.run(u,V.SYMS['input_scan'] if new else lookup['input_scan'])
             outputs.append((u.reg_read(UC_ARM_REG_R0),bytes(u.mem_read(0x10000000,0x2600))))
         assert outputs[0]==outputs[1],('input',bits,counter,encoder);count+=1
     for phase,countdown in itertools.product((0,199,200,201,254,255),(0,1,2,255)):

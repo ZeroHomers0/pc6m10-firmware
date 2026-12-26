@@ -60,7 +60,7 @@ try:
         def seed(u):
             for a in range(0x10001580,0x10001720,4): word(u,a,(a*31337)^0x55aa33cc)
             word(u,0x10003000,0xaabbccdd)
-        for name,old in (('modbus_read_reg',0xad04 if is12 else 0xaf94),('modbus_write_multi',0xb050 if is12 else 0xb2e0)):
+        for name,old in (('modbus_read_register',0xad04 if is12 else 0xaf94),('modbus_write_registers',0xb050 if is12 else 0xb2e0)):
             check(name,i,old,seed,(0x10003000,idx),True)
     print('modbus index complete',counts,flush=True)
     for i in range(1800):
@@ -74,7 +74,7 @@ try:
             word(u,0x1000200c if is12 else 0x10002024,source)
             word(u,0x10001630 if is12 else 0x1000163c,ra)
             word(u,0x10001634 if is12 else 0x10001638,rb)
-        check('closed_loop_integral',i,0x10a9c if is12 else 0x108b0,seed,args,True)
+        check('closed_loop_compute_pid',i,0x10a9c if is12 else 0x108b0,seed,args,True)
     print('PID complete',counts,flush=True)
     # 两通道、限流/压、阈值与计时器用不同量值；不用 GPIO 写 hook。
     for i in range(1800):

@@ -6,7 +6,7 @@
 import sys,json,hashlib
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'test/emulation'),str(ROOT/'test/support')]
+sys.path[:0]=[str(ROOT/'test/equivalence'),str(ROOT/'test/support')]
 import test_modbus_boundary_contract as B
 
 def main():

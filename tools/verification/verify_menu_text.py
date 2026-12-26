@@ -13,11 +13,11 @@ EXPECTED.update({24608: ' 模选', 24616: ' 解限', 31156: ' 瞬动', 31164: ' 
 def render(new, addr, invert=0):
     uc = V.machine(new)
     glyphs, data = [], []
-    cmd = V.SYMS["disp_cmd"] if new else 0x94a
-    dat = V.SYMS["disp_data"] if new else 0x8f4
-    delay = V.SYMS["Delay"] if new else 0x7a8
-    ch8 = V.SYMS["disp_render_char8"] if new else 0xb44
-    ch16 = V.SYMS["disp_render_char16"] if new else 0xc3a
+    cmd = V.SYMS["display_write_command"] if new else 0x94a
+    dat = V.SYMS["display_write_data"] if new else 0x8f4
+    delay = V.SYMS["delay_busy_loops"] if new else 0x7a8
+    ch8 = V.SYMS["display_draw_char8"] if new else 0xb44
+    ch16 = V.SYMS["display_draw_char16"] if new else 0xc3a
     def hook(m, pc, size, user):
         if pc in (cmd, dat, delay):
             if pc == dat: data.append(m.reg_read(UC_ARM_REG_R0) & 255)
@@ -29,14 +29,14 @@ def render(new, addr, invert=0):
     uc.hook_add(UC_HOOK_CODE, hook)
     for reg, val in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), (addr,0,0,invert)):
         uc.reg_write(reg,val)
-    V.run(uc, V.SYMS["disp_string"] if new else 0xd3c)
+    V.run(uc, V.SYMS["display_draw_string"] if new else 0xd3c)
     assert uc.reg_read(UC_ARM_REG_PC) == 0x3ff00
     return glyphs, data
 
 def main():
     for addr, text in EXPECTED.items():
         uc=V.machine(True);uc.reg_write(UC_ARM_REG_R0,addr)
-        V.run(uc,V.SYMS["strpool_map"])
+        V.run(uc,V.SYMS["ui_string_resolve"])
         mapped=uc.reg_read(UC_ARM_REG_R0)
         assert bytes(uc.mem_read(mapped,len(text.encode("gbk"))+1)) == text.encode("gbk")+b"\0"
         for invert in (0,1):

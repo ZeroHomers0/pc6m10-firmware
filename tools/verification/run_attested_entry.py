@@ -6,7 +6,7 @@
 import sys,json,hashlib,runpy,ast,argparse
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-sys.path[:0]=[str(ROOT/'tools/verification'),str(ROOT/'test/support'),str(ROOT/'test/emulation')]
+sys.path[:0]=[str(ROOT/'tools/verification'),str(ROOT/'test/support'),str(ROOT/'test/equivalence')]
 
 def attest_memory(u,expected,address=0):
     actual=bytes(u.mem_read(address,len(expected)))
@@ -17,7 +17,7 @@ def main():
     args=parser.parse_args();entry=(ROOT/args.entry).resolve();assert entry.is_relative_to(ROOT) and entry.exists()
     is12=(ROOT/'pc12m2_orig.bin').exists();V=__import__('verify_firmware_equivalence_12' if is12 else 'verify_firmware_equivalence')
     original=bytes(V.ORIGINAL);current=bytes(V.NEW)
-    assert current==(ROOT/'firmware/firmware.bin').read_bytes()
+    assert current==(ROOT/'firmware/build/firmware.bin').read_bytes()
     assert original==(ROOT/('pc12m2_orig.bin' if is12 else 'LPC1765.bin')).read_bytes()
     counts={'original_BIN':0,'current_BIN':0,'current_ELF_sections':0};real=V.machine;restore=[]
     def machine(new):
@@ -31,7 +31,7 @@ def main():
             u=old_load(*a,**kw);attest_memory(u,original);counts['original_BIN']+=1;return u
         def new_loader(*a,**kw):
             path=Path(kw.get('elf_path',a[0] if a else H.FW)).resolve()
-            assert path==(ROOT/'firmware/firmware.elf').resolve(),'未声明的ELF替换'
+            assert path==(ROOT/'firmware/build/firmware.elf').resolve(),'未声明的ELF替换'
             u=new_load(*a,**kw);sections,raw=H.parse_sections(str(path))
             for name in ('.text','.isr_vector','.fw_image','.data'):
                 if name in sections:

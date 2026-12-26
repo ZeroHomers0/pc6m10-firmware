@@ -32,13 +32,16 @@ os.chdir(ROOT)
 # ═══════════════════════════════════════════════════════════════════
 def load_syms():
     syms = {}
-    map_files = ('firmware/inc/firmware_state.h',
-                 'firmware/inc/firmware_parameters.h')
+    map_files = ('firmware/include/memory/firmware_memory_map.h',)
     for path in map_files:
         text = open(path, encoding='utf-8', errors='ignore').read()
         # 指针映射：#define NAME ((volatile uint32_t *)0xADDRu)
         for m in re.finditer(
-                r'#define\s+(\w+)\s+\(\(\s*volatile\s+(uint32_t|uint8_t)\s*\*\s*\)\s*'
+                r'#define\s+(\w+)\s+\(\*\(volatile\s+(uint32_t|uint8_t)\s*\*\s*\)\s*'
+                r'0x([0-9A-Fa-f]+)', text):
+            syms[m.group(1)] = (int(m.group(3), 16), 4 if m.group(2) == 'uint32_t' else 1)
+        for m in re.finditer(
+                r'#define\s+(\w+)\s+\(\(\s*volatile\s+(uint(?:8|16|32)_t)\s*\*\s*\)\s*'
                 r'0x([0-9A-Fa-f]+)', text):
             syms[m.group(1)] = (int(m.group(3), 16), 4 if m.group(2) == 'uint32_t' else 1)
         # 值映射：#define NAME 0xADDRu（值型地址按字节偏移使用）
@@ -61,7 +64,7 @@ def load_reg_macros():
     base_of = {}
     off_of = {}
     # 基址宏
-    text = open('firmware/inc/reg.h', encoding='utf-8', errors='ignore').read()
+    text = open('firmware/include/bsp/lpc1765_regs.h', encoding='utf-8', errors='ignore').read()
     for m in re.finditer(r'#define\s+(TIMER[0-3])\s+\(\(LPC_TIM_TypeDef\s*\*\)\s*(0x[0-9A-Fa-f]+)UL?', text):
         base_of[m.group(1)] = int(m.group(2), 16)
     # TIMER 结构体成员偏移（LPC_TIM_TypeDef，reg.h 已知布局 IR=0 TCR=4 TC=8 PR=0xC PC=0x10 MCR=0x14 MR0-3=0x18-0x24）
@@ -192,7 +195,7 @@ def parse_c_addrs(src_path):
 # 5. 主流程
 # ═══════════════════════════════════════════════════════════════════
 def main():
-    targets = sys.argv[1:] or sorted(glob.glob('firmware/src/*.c'))
+    targets = sys.argv[1:] or sorted(glob.glob('firmware/src/**/*.c', recursive=True))
     all_c, all_gold_only, all_c_only = set(), set(), set()
     print(f"=== 外设地址 xref（金标准 {len(GOLD_DIRECT)} 直接 / {len(GOLD_PTR)} 指针）===")
     for src in targets:

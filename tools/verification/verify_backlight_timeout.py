@@ -9,12 +9,12 @@ def frame(new, ticks, key):
     uc.mem_write(0x10001770, struct.pack("<I", ticks))
     uc.mem_write(0x10001744, bytes((0xfe,0,0)))  # 未分配页面：仍完整执行公共入口
     calls=[]
-    lcd=V.SYMS["lcd_ctrl_line"] if new else 0x7b6
+    lcd=V.SYMS["lcd_backlight_set"] if new else 0x7b6
     def hook(m, pc, size, user):
         if pc==lcd: calls.append(m.reg_read(UC_ARM_REG_R0))
     uc.hook_add(UC_HOOK_CODE,hook)
     uc.reg_write(UC_ARM_REG_R0,key)
-    V.run(uc,V.SYMS["state_machine"] if new else 0x458c)
+    V.run(uc,V.SYMS["ui_state_machine_process"] if new else 0x458c)
     assert uc.reg_read(UC_ARM_REG_PC)==0x3ff00
     return struct.unpack("<I",uc.mem_read(0x10001770,4))[0],calls
 
