@@ -50,18 +50,19 @@ firmware/
 | `src/app/main.c` | 启动初始化序列与周期主循环 |
 | `src/bsp/gpio.c` | 引脚方向/电平配置、输入读取、继电器/LED 控制 |
 | `src/bsp/nvic.c` | NVIC 中断使能 |
-| `src/drivers/lcd.c` | 12864 LCD 初始化、字符/数字渲染与整屏显示 |
+| `src/drivers/lcd.c`、`src/drivers/lcd_bus.c`、`src/drivers/lcd_resources.c` | 12864 LCD 文本/数值渲染、总线时序初始化与字库资源 |
 | `src/drivers/lcd_scan.c` | LCD 动态扫描（TIMER1 中断） |
 | `src/drivers/i2c.c` | GPIO 模拟 I2C 与 AT24C02C EEPROM 读写 |
 | `src/drivers/adc.c` | ADC0 采样、通道扫描、平均与标定换算 |
 | `src/drivers/uart3.c` | UART3 初始化、收发电平控制、中断与超时管理 |
 | `src/protocol/crc16.c` | Modbus CRC16 查表计算 |
 | `src/protocol/modbus_registers.c` | Modbus 保持寄存器映射表与读写实现 |
-| `src/protocol/modbus_server.c` | Modbus RTU 从站帧解析、CRC 校验与功能码分发 |
+| `src/protocol/modbus_server.c` | Modbus RTU 从站帧解析、CRC 校验、读与多寄存器写 |
+| `src/protocol/modbus_write_single.c` | Modbus 单寄存器写参数校验与分发 |
 | `src/app/input.c` | 面板/端子输入扫描、编码器解码、去抖与联锁检查 |
-| `src/app/ui_state_machine.c` | 人机界面状态机：页面路由、编辑、运行/停机控制 |
+| `src/app/ui_state_machine.c`、`src/app/ui_pages_*.c` | 人机界面公共状态更新、主入口分发与各页面处理 |
 | `src/app/parameters.c` | EEPROM 双银行配置加载与参数同步 |
-| `src/app/output_stage.c` | 输出级：触发角计算、保护、软起停与中断处理 |
+| `src/app/output_stage.c`、`src/app/output_protection.c`、`src/app/output_phase.c` | 输出级主流程、保护检查与相位/外部中断处理 |
 | `src/app/closed_loop.c` | 分段增益 PID 计算与节流缓存 |
 | `src/app/auth.c` | 认证总线时序、超时与重试 |
 | `src/app/frequency_adjust.c` | 联锁页频率微调 |

@@ -51,6 +51,10 @@ def main():
     header_text = (fw.FIRMWARE_DIR / "include" / "protocol" / "modbus.h").read_text(encoding="utf-8")
     register_text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_registers.c").read_text(encoding="utf-8")
     server_text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_server.c").read_text(encoding="utf-8")
+    single_write_text = (fw.FIRMWARE_DIR / "src" / "protocol" / "modbus_write_single.c").read_text(
+        encoding="utf-8"
+    )
+    protocol_text = server_text + "\n" + single_write_text
 
     addresses = parse_register_addresses(header_text)
     functions = parse_named_constants(header_text, "MODBUS_FUNCTION_")
@@ -120,25 +124,25 @@ def main():
     assert write_table[0x2F][0] == "communication_baud_index"
 
     # 单寄存器写分支和地址上限检查必须使用寄存器枚举，禁止退回裸十六进制。
-    assert not re.search(r"case\s+0x", server_text), "modbus_server.c 仍含十六进制 case 标签"
-    cases = re.findall(r"case\s+(MODBUS_REG_\w+):", server_text)
-    assert len(cases) == len(set(cases)), "modbus_server.c 存在重复 case 寄存器"
+    assert not re.search(r"case\s+0x", protocol_text), "Modbus 处理文件仍含十六进制 case 标签"
+    cases = re.findall(r"case\s+(MODBUS_REG_\w+):", protocol_text)
+    assert len(cases) == len(set(cases)), "Modbus 处理文件存在重复 case 寄存器"
     for name in cases:
-        assert name in addresses, f"modbus_server.c 使用了未定义寄存器: {name}"
-    assert "case MODBUS_REG_VOLTAGE_CALIBRATION:" in server_text
-    assert "case MODBUS_REG_EMERGENCY_STOP:" in server_text
+        assert name in addresses, f"Modbus 处理文件使用了未定义寄存器: {name}"
+    assert "case MODBUS_REG_VOLTAGE_CALIBRATION:" in protocol_text
+    assert "case MODBUS_REG_EMERGENCY_STOP:" in protocol_text
     assert "register_address > MODBUS_REG_OUTPUT_DIVISOR" in server_text
     assert "register_address > MODBUS_REG_START_PHASE" in server_text
     assert "modbus_transfer_count > MODBUS_READ_REGISTER_COUNT" in server_text
     assert "register_count > MODBUS_WRITE_REGISTER_COUNT" in server_text
 
     # 功能码、异常码与地址高字节不得退回裸十六进制。
-    assert not re.search(r"(?:rx_frame|tx_frame)\[[12]\]\s*(?:==|!=|=)\s*0x", server_text)
-    assert "rx_frame[1] + MODBUS_FUNCTION_EXCEPTION_FLAG" in server_text
-    assert "0x80" not in server_text
+    assert not re.search(r"(?:rx_frame|tx_frame)\[[12]\]\s*(?:==|!=|=)\s*0x", protocol_text)
+    assert "rx_frame[1] + MODBUS_FUNCTION_EXCEPTION_FLAG" in protocol_text
+    assert "0x80" not in protocol_text
     for name in list(functions) + list(exceptions):
-        assert name in server_text, f"modbus_server.c 未使用具名协议常量: {name}"
-    assert "MODBUS_REGISTER_ADDRESS_HIGH_BYTE" in server_text
+        assert name in protocol_text, f"Modbus 处理文件未使用具名协议常量: {name}"
+    assert "MODBUS_REGISTER_ADDRESS_HIGH_BYTE" in protocol_text
 
     print(
         f"modbus tables ok: regs={len(addresses)} read={len(read_table)} "

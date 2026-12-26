@@ -91,7 +91,7 @@ def main():
     assert overrides[0x6BA4] == "电话:02984205750"
     assert overrides[0x6B34] == "同步校准"
 
-    lcd = (fw.FIRMWARE_DIR / "src" / "drivers" / "lcd.c").read_text(encoding="utf-8")
+    lcd = (fw.FIRMWARE_DIR / "src" / "drivers" / "lcd_resources.c").read_text(encoding="utf-8")
     assert 'ext_char8_map[] = "/GJKLQY"' in lcd
     for code in ("0xd3ef", "0xd1d4", "0xd4f1", "0xcec4"):
         assert code in lcd, f"缺少语言页字形: {code}"
