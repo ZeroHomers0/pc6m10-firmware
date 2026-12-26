@@ -25,9 +25,9 @@ void ui_page_pid(key_code_t key_code) {
     if (ui_view_mode > 1)
       ui_view_mode = 0;
     if (ui_view_mode == 0)
-      ui_statistics_timeout_ticks = 0xfb;
+      ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     if (ui_view_mode == 1)
-      ui_statistics_timeout_ticks = 0x1f5;
+      ui_statistics_timeout_ticks = UI_BLINK_OFF_TICKS;
   }
 
   else if (key_code == KEY_BACK) {
@@ -61,7 +61,7 @@ void ui_page_pid(key_code_t key_code) {
   if (key_code == KEY_DOWN || key_code == KEY_FAST_UP || key_code == KEY_UP ||
       key_code == KEY_FAST_DOWN) {
     if (ui_view_mode == 1) {
-      ui_statistics_timeout_ticks = 0xfb;
+      ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
       /* ---------- 编辑 ---------- */
       ui_idle_timeout_ticks = 0;
       if (key_code == KEY_UP || key_code == KEY_FAST_DOWN) {
@@ -125,8 +125,8 @@ void ui_page_pid(key_code_t key_code) {
         }
         if (ui_item_index == 4) {
           (parameter_closed_loop_upper)++;
-          if (parameter_closed_loop_upper >= 0xfa)
-            parameter_closed_loop_upper = 0xfa;
+          if (parameter_closed_loop_upper >= UI_CLOSED_LOOP_UPPER_MAX)
+            parameter_closed_loop_upper = UI_CLOSED_LOOP_UPPER_MAX;
         }
         if (ui_item_index == 5) {
           (parameter_closed_loop_lower)++;
@@ -135,8 +135,8 @@ void ui_page_pid(key_code_t key_code) {
         }
         if (ui_item_index == 6) {
           (parameter_closed_loop_gain_high)++;
-          if (parameter_closed_loop_gain_high >= 0xfa)
-            parameter_closed_loop_gain_high = 0xfa;
+          if (parameter_closed_loop_gain_high >= UI_CLOSED_LOOP_UPPER_MAX)
+            parameter_closed_loop_gain_high = UI_CLOSED_LOOP_UPPER_MAX;
         }
         if (ui_item_index == 7) {
           (parameter_closed_loop_gain_mid)++;
@@ -152,7 +152,7 @@ void ui_page_pid(key_code_t key_code) {
     } else if ((key_code == KEY_DOWN || key_code == KEY_UP) && parameter_pid_profile == 4) {
       /* ---------- 导航：切换子项页标题 ---------- */
       ui_idle_timeout_ticks = 0;
-      ui_statistics_timeout_ticks = 0xfb;
+      ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
       if (key_code == KEY_UP) {
         (ui_item_index)++;
         if (ui_item_index > 8)
@@ -182,9 +182,9 @@ void ui_page_pid(key_code_t key_code) {
       }
     }
   }
-  /* ---------- 刷新区：ui_statistics_timeout_ticks 计到 0xfb 时按
+  /* ---------- 刷新区：ui_statistics_timeout_ticks 计到 UI_BLINK_ON_TICKS 时按
    * ui_item_index 重绘 ---------- */
-  if (ui_statistics_timeout_ticks == 0xfb) {
+  if (ui_statistics_timeout_ticks == UI_BLINK_ON_TICKS) {
     if (ui_item_index < 4) {
       /* 模式名 row0 col0xb */
       if (ui_item_index == 0) {
@@ -275,7 +275,7 @@ void ui_page_pid(key_code_t key_code) {
     }
   }
   /* ---------- 超时清高亮 ---------- */
-  if (ui_statistics_timeout_ticks > 0x1f4) {
+  if (ui_statistics_timeout_ticks > UI_BLINK_PERIOD_TICKS) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
       return; /* b.adjusted_value 回到 case1 主界面 */
@@ -301,7 +301,7 @@ void ui_page_pid(key_code_t key_code) {
   }
   /* ---------- 超时尾 ---------- */
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0xc350) {
+  if (ui_idle_timeout_ticks >= UI_VERY_LONG_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -325,7 +325,7 @@ void ui_page_authentication(key_code_t key_code) {
     ui_screen_id = 0xa;
     ui_item_index = 0;
     ui_idle_timeout_ticks = 0;
-    ui_calibration_timeout_ticks = 0x3c;
+    ui_calibration_timeout_ticks = UI_CALIBRATION_TIMEOUT_TICKS;
     ui_idle_refresh_ticks = 0;
     display_draw_string(UI_STR_MAIN_CALIBRATION_LABEL, 1, 0, 0);
     display_draw_string(UI_STR_MAIN_CALIBRATION_VALUE, 3, 7, 0);
@@ -334,7 +334,7 @@ void ui_page_authentication(key_code_t key_code) {
 
   /* ---- ui_idle_refresh_ticks 周期刷新 + 继电器/模式切换 ---- */
   (ui_idle_refresh_ticks)++;
-  if (ui_idle_refresh_ticks >= 0x15e) {
+  if (ui_idle_refresh_ticks >= UI_IDLE_REFRESH_TICKS) {
     ui_idle_refresh_ticks = 0;
     display_draw_uint4(adc_output_current_a, 0, 9, 0);
     display_draw_uint4(adc_output_current_b, 1, 9, 0);
@@ -386,10 +386,10 @@ void ui_page_authentication(key_code_t key_code) {
         watchdog_delay_inner_ticks = 0;
         do {
           (watchdog_delay_inner_ticks)++;
-        } while (watchdog_delay_inner_ticks < 0x7d0);
+        } while (watchdog_delay_inner_ticks < UI_WATCHDOG_DELAY_INNER_SLOW_TICKS);
         watchdog_feed();
         (watchdog_delay_outer_ticks)++;
-        if (watchdog_delay_outer_ticks >= 0xbb8)
+        if (watchdog_delay_outer_ticks >= UI_WATCHDOG_DELAY_OUTER_SHORT_TICKS)
           break;
       }
       display_draw_string(UI_STR_RESTARTING, 3, 0xa, 0);
@@ -398,10 +398,10 @@ void ui_page_authentication(key_code_t key_code) {
         watchdog_delay_inner_ticks = 0;
         do {
           (watchdog_delay_inner_ticks)++;
-        } while (watchdog_delay_inner_ticks < 0x7d0);
+        } while (watchdog_delay_inner_ticks < UI_WATCHDOG_DELAY_INNER_SLOW_TICKS);
         watchdog_feed();
         (watchdog_delay_outer_ticks)++;
-        if (watchdog_delay_outer_ticks >= 0xbb8)
+        if (watchdog_delay_outer_ticks >= UI_WATCHDOG_DELAY_OUTER_SHORT_TICKS)
           break;
       }
       for (;;) {
@@ -537,8 +537,8 @@ void ui_page_authentication(key_code_t key_code) {
   if (parameter_control_method == 2) {
     if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
       (manual_reference_value)++;
-      if (manual_reference_value >= 0x3e8)
-        manual_reference_value = 0x3e8;
+      if (manual_reference_value >= UI_REFERENCE_VALUE_MAX)
+        manual_reference_value = UI_REFERENCE_VALUE_MAX;
       if (manual_reference_value <= 0xa)
         manual_reference_value = 0xa;
       display_draw_fixed_1dec(manual_reference_value, 0, 9, 0);
@@ -560,7 +560,7 @@ void ui_page_authentication(key_code_t key_code) {
 
   /* ---- 超时尾 ---- */
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -586,7 +586,7 @@ void ui_page_language(key_code_t key_code) {
     display_draw_string(UI_TEXT_MENU_LANGUAGE, 0, 0, 1);
     return;
   }
-  if (++(ui_idle_timeout_ticks) >= 0x1388) {
+  if (++(ui_idle_timeout_ticks) >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();

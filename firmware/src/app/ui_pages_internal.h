@@ -4,6 +4,31 @@
 
 #include "common/types.h"
 
+/* 界面页面时间节拍、超时与参数编辑上限。 */
+enum {
+  UI_BACKLIGHT_IDLE_TICKS = 10000,
+  UI_IDLE_TIMEOUT_TICKS = 0x1388,
+  UI_LONG_IDLE_TIMEOUT_TICKS = 0x3a98,
+  UI_VERY_LONG_IDLE_TIMEOUT_TICKS = 0xc350,
+  UI_IDLE_REFRESH_TICKS = 0x15e,
+  UI_CALIBRATION_TIMEOUT_TICKS = 0x3c,
+  UI_CALIBRATION_REFRESH_TICKS = 0x1f4,
+  UI_BLINK_START_TICKS = 0xfa,
+  UI_BLINK_ON_TICKS = 0xfb,
+  UI_BLINK_OFF_TICKS = 0x1f5,
+  UI_BLINK_PERIOD_TICKS = 0x1f4,
+  UI_STATUS_REFRESH_TICKS = 0xfa,
+  UI_WATCHDOG_DELAY_INNER_FAST_TICKS = 0x3e8,
+  UI_WATCHDOG_DELAY_INNER_SLOW_TICKS = 0x7d0,
+  UI_WATCHDOG_DELAY_OUTER_SHORT_TICKS = 0xbb8,
+  UI_WATCHDOG_DELAY_OUTER_LONG_TICKS = 0x2710,
+  UI_MINUTES_PER_HOUR = 60,
+  UI_PARAMETER_TIME_MAX = 0xc8,
+  UI_PHASE_BALANCE_MAX = 0x3c,
+  UI_CLOSED_LOOP_UPPER_MAX = 0xfa,
+  UI_REFERENCE_VALUE_MAX = 0x3e8
+};
+
 void ui_delay_for_password_feedback(void);
 void ui_page_authentication(key_code_t key_code);
 void ui_page_basic_parameter_edit(key_code_t key_code);

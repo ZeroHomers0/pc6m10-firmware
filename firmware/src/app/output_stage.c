@@ -8,6 +8,18 @@
 #include "drivers/timer.h"
 #include "app/output_stage.h"
 #include "app/closed_loop.h"
+
+/* 输出级内部控制常量。 */
+enum {
+  OUTPUT_RAMP_DIVISOR_SPAN = 15,       /* 量程到斜坡除数的换算跨度 */
+  OUTPUT_LOCK_COUNTER_LIMIT = 1500,    /* 欠压/锁定判定计数阈值 */
+  OUTPUT_RAMP_TARGET_SCALE_X100 = 760, /* 电流差到斜坡目标的比例（×100） */
+  OUTPUT_RAMP_TARGET_OFFSET = 3805,    /* 斜坡目标基础偏移量 */
+  OUTPUT_CURRENT_LIMIT_MAX = 6000,     /* 输出限流上限 */
+  OUTPUT_FEEDBACK_LOSS_TICKS = 100,    /* 反馈丢失判定计数阈值 */
+  OUTPUT_RAMP_PRESET_INDEX = 250       /* 启停预设斜坡表索引 */
+};
+
 #include "app/output_internal.h"
 
 /* 输出级周期处理：每 9
@@ -34,14 +46,14 @@ void output_stage(void) {
     if (parameter_output_mode == '\0') {
       output_soft_start_state = 0;
       if (parameter_control_mode == '\0') {
-        output_ramp_divisor = parameter_current_range / 0xf; /* 周期/15 换算 */
+        output_ramp_divisor = parameter_current_range / OUTPUT_RAMP_DIVISOR_SPAN; /* 周期/15 换算 */
       }
       if (parameter_control_mode == '\x01') {
-        output_ramp_divisor = parameter_voltage_range / 0xf;
+        output_ramp_divisor = parameter_voltage_range / OUTPUT_RAMP_DIVISOR_SPAN;
       }
       if (parameter_control_mode == '\x02') {
         output_current_scale = (parameter_current_limit * 1000) / parameter_current_range;
-        output_ramp_divisor = parameter_current_range / 0xf;
+        output_ramp_divisor = parameter_current_range / OUTPUT_RAMP_DIVISOR_SPAN;
       }
     }
     if ((parameter_output_mode == '\x01') && (9 < adc_output_reference)) {
@@ -53,7 +65,7 @@ void output_stage(void) {
       output_check_phase_imbalance();
       working_value_ptr = &output_protection_counter;
       output_protection_counter = output_protection_counter + 1;
-      if (0x5dc < *working_value_ptr) { /* 1500 拍 → 欠压/锁定标志 */
+      if (OUTPUT_LOCK_COUNTER_LIMIT < *working_value_ptr) { /* 1500 拍 → 欠压/锁定标志 */
         output_protection_counter = 0;
         output_soft_start_state = 1;
       }
@@ -96,7 +108,8 @@ void output_stage(void) {
           pid_accumulator = output_setpoint;
           pid_error_current = 0;
           pid_error_previous_term = 0;
-          if ((output_current_difference * 0x2f8) / 100 + 0xedd <
+          if ((output_current_difference * OUTPUT_RAMP_TARGET_SCALE_X100) / 100 +
+                  OUTPUT_RAMP_TARGET_OFFSET <
               output_ramp_target) { /* 达目标 → 5 稳定 */
             output_run_state = 5;
           }
@@ -143,8 +156,8 @@ void output_stage(void) {
             output_reference_average = output_current_limited;
             working_value_ptr = &output_current_limited;
             output_current_limited = output_current_limited + 1;
-            if (6000 < *working_value_ptr) {
-              output_current_limited = 6000;
+            if (OUTPUT_CURRENT_LIMIT_MAX < *working_value_ptr) {
+              output_current_limited = OUTPUT_CURRENT_LIMIT_MAX;
             }
             adc_voltage_output_scaled = adc_voltage_output_scaled;
             output_phase_mode = '\0';
@@ -193,7 +206,7 @@ void output_stage(void) {
           if (((adc_voltage_output_raw < 5) && (output_soft_start_state == '\x01')) &&
               (parameter_feedback_mode == '\x01')) {
             output_feedback_delta = output_feedback_delta + 1;
-            if (100 < *working_value_ptr) {
+            if (OUTPUT_FEEDBACK_LOSS_TICKS < *working_value_ptr) {
               output_fault_flags = output_fault_flags | FAULT_FEEDBACK_LOSS;
             }
           } else {
@@ -253,7 +266,9 @@ void output_stage(void) {
           pid_accumulator = output_setpoint;
           pid_error_current = 0;
           pid_error_previous_term = 0;
-          if ((output_current_difference * 0x2f8) / 100 + 0xedd < output_ramp_target) {
+          if ((output_current_difference * OUTPUT_RAMP_TARGET_SCALE_X100) / 100 +
+                  OUTPUT_RAMP_TARGET_OFFSET <
+              output_ramp_target) {
             output_run_state = 5;
           }
           if ((parameter_voltage_limit <= adc_voltage_output) &&
@@ -299,8 +314,8 @@ void output_stage(void) {
             output_reference_average = output_current_limited;
             working_value_ptr = &output_current_limited;
             output_current_limited = output_current_limited + 1;
-            if (6000 < *working_value_ptr) {
-              output_current_limited = 6000;
+            if (OUTPUT_CURRENT_LIMIT_MAX < *working_value_ptr) {
+              output_current_limited = OUTPUT_CURRENT_LIMIT_MAX;
             }
             adc_field_output_scaled = adc_field_output_scaled;
             output_phase_mode = '\0';
@@ -349,7 +364,7 @@ void output_stage(void) {
           if (((adc_field_output_raw < 5) && (output_soft_start_state == '\x01')) &&
               (parameter_feedback_mode == '\x01')) {
             output_feedback_delta = output_feedback_delta + 1;
-            if (100 < *working_value_ptr) {
+            if (OUTPUT_FEEDBACK_LOSS_TICKS < *working_value_ptr) {
               output_fault_flags = output_fault_flags | FAULT_FEEDBACK_LOSS;
             }
           } else {
@@ -410,14 +425,17 @@ void output_stage(void) {
           if (*working_value_ptr < 10) {
             *working_value_ptr = 10;
           }
-          if ((output_current_difference * 0x2f8) / 100 + 0xedd < output_ramp_target) {
+          if ((output_current_difference * OUTPUT_RAMP_TARGET_SCALE_X100) / 100 +
+                  OUTPUT_RAMP_TARGET_OFFSET <
+              output_ramp_target) {
             output_run_state = 5;
           }
         }
         if (output_run_state == 5) {
           output_fault_state = 0;
           working_value_ptr = &output_ramp_target;
-          output_ramp_target = (output_current_difference * 0x2f8) / 100 + 0xedd;
+          output_ramp_target = (output_current_difference * OUTPUT_RAMP_TARGET_SCALE_X100) / 100 +
+                               OUTPUT_RAMP_TARGET_OFFSET;
           output_setpoint = *working_value_ptr * 100;
         }
         if (((uint32_t)(output_upper_limit * OUTPUT_ANGLE_SCALE_X100) < output_setpoint ||
@@ -533,7 +551,7 @@ void output_stage(void) {
 /* 运行/停机预设（cfg_word=1 → 启动；=0 → 停机复位输出） */
 void output_run_stop_preset(void) {
   if (parameter_output_mode == '\x01') {
-    *(volatile int *)&output_setpoint = output_ramp_table_ptr[0xfa] * 100;
+    *(volatile int *)&output_setpoint = output_ramp_table_ptr[OUTPUT_RAMP_PRESET_INDEX] * 100;
     *(volatile uint32_t *)&output_run_state = 5;
   }
   if (parameter_output_mode == '\0') {

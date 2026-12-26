@@ -137,7 +137,7 @@ void ui_page_protection(key_code_t key_code) {
     (ui_view_mode)++;
     if (ui_view_mode > 1)
       ui_view_mode = 0;
-    ui_statistics_timeout_ticks = (ui_view_mode == 0) ? 0xfb : 0x1f5;
+    ui_statistics_timeout_ticks = (ui_view_mode == 0) ? UI_BLINK_ON_TICKS : UI_BLINK_OFF_TICKS;
   }
 
   /* ---- key_code==4：保存并退回 参数子菜单(type2 屏) ---- */
@@ -157,7 +157,7 @@ void ui_page_protection(key_code_t key_code) {
    */
   else if ((key_code == KEY_DOWN || key_code == KEY_UP) && ui_view_mode == 0) {
     ui_idle_timeout_ticks = 0;
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     if (key_code == KEY_UP) {
       (ui_item_index)++;
       if (ui_item_index > 9)
@@ -195,31 +195,32 @@ void ui_page_protection(key_code_t key_code) {
     /* 增：key_code==2 / key_code == KEY_FAST_UP → uint8_t 项 +1（时间/缺相/三相平衡），word 项
      * +1(2)/+5 */
     if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
-      /* uint8_t 项 1/3/5/7 +1 clamp 0xc8；8 +1 clamp 1；9 +1 clamp 0x3c */
+      /* uint8_t 项 1/3/5/7 +1 clamp UI_PARAMETER_TIME_MAX；8 +1 clamp 1；9 +1 clamp
+       * UI_PHASE_BALANCE_MAX */
       if (item_index == 1) {
         (parameter_overvoltage_time)++;
-        if (parameter_overvoltage_time > 0xc8)
-          parameter_overvoltage_time = 0xc8;
+        if (parameter_overvoltage_time > UI_PARAMETER_TIME_MAX)
+          parameter_overvoltage_time = UI_PARAMETER_TIME_MAX;
       } else if (item_index == 3) {
         (parameter_undervoltage_time)++;
-        if (parameter_undervoltage_time > 0xc8)
-          parameter_undervoltage_time = 0xc8;
+        if (parameter_undervoltage_time > UI_PARAMETER_TIME_MAX)
+          parameter_undervoltage_time = UI_PARAMETER_TIME_MAX;
       } else if (item_index == 5) {
         (parameter_if_overload_time)++;
-        if (parameter_if_overload_time > 0xc8)
-          parameter_if_overload_time = 0xc8;
+        if (parameter_if_overload_time > UI_PARAMETER_TIME_MAX)
+          parameter_if_overload_time = UI_PARAMETER_TIME_MAX;
       } else if (item_index == 7) {
         (parameter_ct_overload_time)++;
-        if (parameter_ct_overload_time > 0xc8)
-          parameter_ct_overload_time = 0xc8;
+        if (parameter_ct_overload_time > UI_PARAMETER_TIME_MAX)
+          parameter_ct_overload_time = UI_PARAMETER_TIME_MAX;
       } else if (item_index == 8) {
         (parameter_phase_loss_enable)++;
         if (parameter_phase_loss_enable > 1)
           parameter_phase_loss_enable = 1;
       } else if (item_index == 9) {
         (parameter_phase_balance)++;
-        if (parameter_phase_balance > 0x3c)
-          parameter_phase_balance = 0x3c;
+        if (parameter_phase_balance > UI_PHASE_BALANCE_MAX)
+          parameter_phase_balance = UI_PHASE_BALANCE_MAX;
       }
       /* word 项 0/2/4/6：key_code==2 +1 / key_code == KEY_FAST_UP +5，上限
        * parameter_voltage_range / parameter_current_range / parameter_transformer_ratio
@@ -300,16 +301,17 @@ void ui_page_protection(key_code_t key_code) {
           parameter_ct_overload_limit = current_value - 1;
       }
     }
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
   }
 
-  /* ---- 刷新节流：ui_statistics_timeout_ticks==0xfb 时重绘当前页（高亮当前项） ---- */
-  if (ui_statistics_timeout_ticks == 0xfb)
+  /* ---- 刷新节流：ui_statistics_timeout_ticks==UI_BLINK_ON_TICKS 时重绘当前页（高亮当前项） ----
+   */
+  if (ui_statistics_timeout_ticks == UI_BLINK_ON_TICKS)
     ui_draw_protection_parameter_page(ui_item_index);
 
   /* 计数值超过 0x1F4 后回绕；编辑态用空格串擦除当前项数值列。 */
   /* 整页重绘与擦除交替形成闪烁提示，擦除串长度按项目类型选择。 */
-  if (ui_statistics_timeout_ticks > 0x1f4) {
+  if (ui_statistics_timeout_ticks > UI_BLINK_PERIOD_TICKS) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
       return; /* 查看态提前返回。 */
@@ -359,7 +361,7 @@ void ui_page_protection(key_code_t key_code) {
     }
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -376,7 +378,7 @@ void ui_page_communication(key_code_t key_code) {
     (ui_view_mode)++;
     if (ui_view_mode > 1)
       ui_view_mode = 0;
-    ui_statistics_timeout_ticks = (ui_view_mode == 0) ? 0xfb : 0x1f5;
+    ui_statistics_timeout_ticks = (ui_view_mode == 0) ? UI_BLINK_ON_TICKS : UI_BLINK_OFF_TICKS;
   }
   /* key_code==4：返回基本参数主菜单（ui_screen_id=2/ui_item_index=2），立即写回 EEPROM */
   else if (key_code == KEY_BACK) {
@@ -393,7 +395,7 @@ void ui_page_communication(key_code_t key_code) {
   /* 导航（ui_view_mode==0，key2/3 上下移，仅 4 项） */
   else if ((key_code == KEY_DOWN || key_code == KEY_UP) && ui_view_mode == 0) {
     ui_idle_timeout_ticks = 0;
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     if (key_code == KEY_UP) {
       (ui_item_index)++;
       if (ui_item_index > 3)
@@ -414,7 +416,7 @@ void ui_page_communication(key_code_t key_code) {
   else if ((key_code == KEY_DOWN || key_code == KEY_FAST_UP || key_code == KEY_UP ||
             key_code == KEY_FAST_DOWN) &&
            ui_view_mode == 1) {
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) { /* 增 */
       ui_idle_timeout_ticks = 0;
       if (ui_item_index == 0) {
@@ -454,14 +456,14 @@ void ui_page_communication(key_code_t key_code) {
     }
   }
 
-  /* ---- 刷新节流：ui_statistics_timeout_ticks==0xfb 时整页重绘（高亮当前项） ---- */
-  if (ui_statistics_timeout_ticks == 0xfb) {
+  /* ---- 刷新节流：ui_statistics_timeout_ticks==UI_BLINK_ON_TICKS 时整页重绘（高亮当前项） ---- */
+  if (ui_statistics_timeout_ticks == UI_BLINK_ON_TICKS) {
     if (ui_item_index < 4)
       ui_draw_communication_parameter_page(ui_item_index);
   }
 
   /* ---- 编辑空闲超时：清空当前项所在行（闪烁）后返回主屏 ---- */
-  if (ui_statistics_timeout_ticks > 0x1f4) {
+  if (ui_statistics_timeout_ticks > UI_BLINK_PERIOD_TICKS) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
       return;
@@ -475,7 +477,7 @@ void ui_page_communication(key_code_t key_code) {
       display_draw_string(UI_STR_BASIC_SHARED_LABEL, 3, 0xb, 0);
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -548,7 +550,7 @@ void ui_page_phase_calibration(key_code_t key_code) {
   }
   /* 超时尾 */
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x3a98) {
+  if (ui_idle_timeout_ticks >= UI_LONG_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     operation_configuration = 0;
     board_outputs_set_safe();

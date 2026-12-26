@@ -40,7 +40,7 @@ void ui_page_main(key_code_t key_code) {
     display_clear();
     display_draw_string(UI_STR_MAIN_CALIBRATION_LABEL, 1, 0, 0);
     display_draw_string(UI_STR_MAIN_CALIBRATION_VALUE, 3, 7, 0);
-    ui_calibration_timeout_ticks = 0x3c;
+    ui_calibration_timeout_ticks = UI_CALIBRATION_TIMEOUT_TICKS;
     ui_idle_refresh_ticks = 0;
     return;
   }
@@ -52,20 +52,20 @@ void ui_page_main(key_code_t key_code) {
     display_draw_string(UI_STR_MAIN_RESET_LABEL, 0, 0, 0);
     display_draw_string(UI_STR_MAIN_RESTART_LABEL, 1, 0, 0);
     display_draw_string(UI_STR_MAIN_CALIBRATION_VALUE, 3, 7, 0);
-    ui_calibration_timeout_ticks = 0x3c;
+    ui_calibration_timeout_ticks = UI_CALIBRATION_TIMEOUT_TICKS;
     ui_idle_refresh_ticks = 0;
     return;
   }
   if (key_code == KEY_BACK && operation_configuration == 0 && output_fault_flags != 0) {
     ui_screen_id = UI_SCREEN_STATUS_MONITOR;
-    ui_statistics_timeout_ticks = 0x1f4;
+    ui_statistics_timeout_ticks = UI_BLINK_PERIOD_TICKS;
     ui_item_index = 0;
     ui_idle_timeout_ticks = 0;
     display_clear();
     return;
   }
   (ui_idle_refresh_ticks)++;
-  if (ui_idle_refresh_ticks >= 0x15e) {
+  if (ui_idle_refresh_ticks >= UI_IDLE_REFRESH_TICKS) {
     ui_idle_refresh_ticks = 0;
     if (parameter_control_method == 0)
       display_draw_fixed_1dec(frequency_reference, 0, 9, 0);
@@ -115,10 +115,10 @@ void ui_page_main(key_code_t key_code) {
         watchdog_delay_inner_ticks = 0;
         do {
           (watchdog_delay_inner_ticks)++;
-        } while (watchdog_delay_inner_ticks < 0x7d0);
+        } while (watchdog_delay_inner_ticks < UI_WATCHDOG_DELAY_INNER_SLOW_TICKS);
         watchdog_feed();
         (watchdog_delay_outer_ticks)++;
-        if (watchdog_delay_outer_ticks >= 0xbb8)
+        if (watchdog_delay_outer_ticks >= UI_WATCHDOG_DELAY_OUTER_SHORT_TICKS)
           break;
       }
       display_draw_string(UI_STR_RESTARTING, 3, 0xa, 0);
@@ -127,10 +127,10 @@ void ui_page_main(key_code_t key_code) {
         watchdog_delay_inner_ticks = 0;
         do {
           (watchdog_delay_inner_ticks)++;
-        } while (watchdog_delay_inner_ticks < 0x7d0);
+        } while (watchdog_delay_inner_ticks < UI_WATCHDOG_DELAY_INNER_SLOW_TICKS);
         watchdog_feed();
         (watchdog_delay_outer_ticks)++;
-        if (watchdog_delay_outer_ticks >= 0xbb8)
+        if (watchdog_delay_outer_ticks >= UI_WATCHDOG_DELAY_OUTER_SHORT_TICKS)
           break;
       }
       while (1) {
@@ -277,8 +277,8 @@ void ui_page_main(key_code_t key_code) {
   } else if (parameter_control_method == 2) {
     if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
       (manual_reference_value)++;
-      if (manual_reference_value > 0x3e8)
-        manual_reference_value = 0x3e8;
+      if (manual_reference_value > UI_REFERENCE_VALUE_MAX)
+        manual_reference_value = UI_REFERENCE_VALUE_MAX;
       if (manual_reference_value < 0xa)
         manual_reference_value = 0xa;
       display_draw_fixed_1dec(manual_reference_value, 0, 9, 0);
@@ -341,7 +341,7 @@ void ui_page_calibration_menu(key_code_t key_code) {
     return;
   }
   (ui_idle_refresh_ticks)++;
-  if (ui_idle_refresh_ticks >= 0x1f4) {
+  if (ui_idle_refresh_ticks >= UI_CALIBRATION_REFRESH_TICKS) {
     ui_idle_refresh_ticks = 0;
     (ui_calibration_timeout_ticks)--;
     display_draw_number3((uint8_t)ui_calibration_timeout_ticks, 3, 6, 0);
@@ -391,7 +391,7 @@ void ui_page_calibration_active(key_code_t key_code) {
     return;
   }
   (ui_idle_refresh_ticks)++;
-  if (ui_idle_refresh_ticks >= 0x1f4) {
+  if (ui_idle_refresh_ticks >= UI_CALIBRATION_REFRESH_TICKS) {
     ui_idle_refresh_ticks = 0;
     (ui_calibration_timeout_ticks)--;
     display_draw_number3((uint8_t)ui_calibration_timeout_ticks, 3, 6, 0);
@@ -413,9 +413,9 @@ void ui_page_calibration_result(key_code_t key_code) {
     if (ui_view_mode > 1)
       ui_view_mode = 0;
     if (ui_view_mode == 0)
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     else
-      ui_statistics_timeout_ticks = 0x1f4;
+      ui_statistics_timeout_ticks = UI_BLINK_PERIOD_TICKS;
   }
   if (key_code == KEY_BACK) {
     ui_idle_timeout_ticks = 0;
@@ -454,7 +454,7 @@ void ui_page_calibration_result(key_code_t key_code) {
         display_draw_string(UI_STR_CALIBRATION_RESULT_VALUE_3, 2, 0, 0);
         display_draw_string(UI_STR_CALIBRATION_RESULT_VALUE_4, 3, 0, 0);
       }
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     } else if (ui_view_mode != 0) {
       if (key_code == KEY_DOWN || key_code == KEY_FAST_UP) {
         ui_idle_timeout_ticks = 0;
@@ -561,11 +561,11 @@ void ui_page_calibration_result(key_code_t key_code) {
             (parameter_start_phase)--;
         }
       }
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     }
   }
   (ui_statistics_timeout_ticks)++;
-  if (ui_statistics_timeout_ticks == 0xfb) {
+  if (ui_statistics_timeout_ticks == UI_BLINK_ON_TICKS) {
 
     if (ui_item_index < 4) {
       display_draw_uint4(parameter_current_calibration_a, 0, 0xb, (ui_item_index == 0) ? 1 : 0);
@@ -610,7 +610,7 @@ void ui_page_calibration_result(key_code_t key_code) {
     }
   }
   /* 刷新节流：计数到 0x1F4 后回绕；编辑态擦除当前项数值列并重绘整页。 */
-  if (ui_statistics_timeout_ticks > 0x1f4) {
+  if (ui_statistics_timeout_ticks > UI_BLINK_PERIOD_TICKS) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
       return; /* 查看态提前返回。 */
@@ -639,7 +639,7 @@ void ui_page_calibration_result(key_code_t key_code) {
   }
   /* 编辑空闲超时回主屏：每帧累计，查看态帧已提前返回。 */
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     parameters_sync_to_eeprom();
     ui_screen_id = UI_SCREEN_MAIN_MENU;

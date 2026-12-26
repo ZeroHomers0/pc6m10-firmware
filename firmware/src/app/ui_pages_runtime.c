@@ -41,7 +41,7 @@ void ui_page_runtime_query(key_code_t key_code) {
     display_draw_uint2(runtime_total_minute, 3, 0xa, 0);
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -64,7 +64,7 @@ void ui_page_version(key_code_t key_code) {
     return;
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x3a98) {
+  if (ui_idle_timeout_ticks >= UI_LONG_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -132,7 +132,7 @@ void ui_page_manual_balance(key_code_t key_code) {
   }
   /* 超时尾 */
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x3a98) {
+  if (ui_idle_timeout_ticks >= UI_LONG_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     operation_configuration = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
@@ -160,7 +160,7 @@ void ui_page_runtime_clear(key_code_t key_code) {
     display_draw_uint2(runtime_total_minute, 3, 0xa, 0);
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -175,9 +175,9 @@ void ui_page_status_monitor(key_code_t key_code) {
     display_show_main_screen();
     return;
   }
-  /* 每 0xfa 次刷新状态行（标题 + 各故障位对应状态串） */
+  /* 每 UI_STATUS_REFRESH_TICKS 次刷新状态行（标题 + 各故障位对应状态串） */
   (ui_statistics_timeout_ticks)++;
-  if (ui_statistics_timeout_ticks > 0xfa) {
+  if (ui_statistics_timeout_ticks > UI_STATUS_REFRESH_TICKS) {
     ui_statistics_timeout_ticks = 0;
     display_draw_string(UI_STR_STATUS_MONITOR_TITLE, 0, 4, 0);
     if (output_fault_flags == 0) {
@@ -220,7 +220,7 @@ void ui_page_status_monitor(key_code_t key_code) {
     }
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -323,7 +323,7 @@ void ui_page_runtime_hours(key_code_t key_code) {
   }
   /* 超时尾 */
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();

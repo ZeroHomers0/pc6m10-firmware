@@ -204,7 +204,7 @@ void ui_page_basic_parameters(key_code_t key_code) {
       display_draw_uint4(parameter_voltage_range, 1, 0xb, 0);
       display_draw_uint4(parameter_current_range, 2, 0xb, 0);
       display_draw_uint4(parameter_transformer_ratio, 3, 0xb, 0);
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     }
     if (ui_item_index == 1) {
       ui_screen_id = UI_SCREEN_PROTECTION_PARAMETERS;
@@ -217,7 +217,7 @@ void ui_page_basic_parameters(key_code_t key_code) {
       display_draw_uint4(parameter_overvoltage_time, 1, 0xb, 0);
       display_draw_uint4(parameter_undervoltage_limit, 2, 0xb, 0);
       display_draw_uint4(parameter_undervoltage_time, 3, 0xb, 0);
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     }
     if (ui_item_index == 2) {
       ui_screen_id = UI_SCREEN_COMMUNICATION_PARAMETERS;
@@ -238,7 +238,7 @@ void ui_page_basic_parameters(key_code_t key_code) {
         display_draw_string(UI_STR_OPTION_DISABLED, 3, 0xb, 0);
       else if (communication_check == 1)
         display_draw_string(UI_STR_OPTION_ENABLED, 3, 0xb, 0);
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     }
     if (ui_item_index == 3) {
       ui_screen_id = UI_SCREEN_RUNTIME_HOURS;
@@ -275,7 +275,7 @@ void ui_page_basic_parameters(key_code_t key_code) {
         display_draw_uint4(parameter_profile4_gain_a, 1, 0xb, 0);
         display_draw_uint4(parameter_profile4_gain_b, 2, 0xb, 0);
       }
-      ui_statistics_timeout_ticks = 0xfa;
+      ui_statistics_timeout_ticks = UI_BLINK_START_TICKS;
     }
     if (ui_item_index == 5) {
       ui_screen_id = UI_SCREEN_PHASE_CALIBRATION;
@@ -320,7 +320,7 @@ void ui_page_basic_parameters(key_code_t key_code) {
     }
   }
   (ui_idle_timeout_ticks)++;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();
@@ -341,9 +341,9 @@ void ui_page_basic_parameter_edit(key_code_t key_code) {
     (ui_view_mode)++;
     if (ui_view_mode > 1)
       ui_view_mode = 0;
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     if (ui_view_mode == 1)
-      ui_statistics_timeout_ticks = 0x1f5;
+      ui_statistics_timeout_ticks = UI_BLINK_OFF_TICKS;
   }
 
   /* ---- key_code==4：保存并退回 参数子菜单(type2 屏) ---- */
@@ -370,7 +370,7 @@ void ui_page_basic_parameter_edit(key_code_t key_code) {
       if (ui_item_index > 0)
         (ui_item_index)--;
     }
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     /* 重绘新项所在页标题(值列清空)；值由尾部整页重绘恢复 */
     item_index = ui_item_index;
     switch (item_index >> 2) {
@@ -406,7 +406,7 @@ void ui_page_basic_parameter_edit(key_code_t key_code) {
             key_code == KEY_FAST_DOWN) &&
            ui_view_mode == 1) {
     ui_idle_timeout_ticks = 0;
-    ui_statistics_timeout_ticks = 0xfb;
+    ui_statistics_timeout_ticks = UI_BLINK_ON_TICKS;
     item_index = ui_item_index;
     /* 步进：数字项 key_code == KEY_FAST_UP 快加 +5、key_code == KEY_FAST_DOWN 快减 -5 */
     if (item_index >= 1 && item_index <= 5) {
@@ -555,13 +555,13 @@ void ui_page_basic_parameter_edit(key_code_t key_code) {
           break;
         case 6:
           (parameter_soft_start_time)++;
-          if (parameter_soft_start_time > 0xc8)
-            parameter_soft_start_time = 0xc8;
+          if (parameter_soft_start_time > UI_PARAMETER_TIME_MAX)
+            parameter_soft_start_time = UI_PARAMETER_TIME_MAX;
           break;
         case 7:
           (parameter_soft_stop_time)++;
-          if (parameter_soft_stop_time > 0xc8)
-            parameter_soft_stop_time = 0xc8;
+          if (parameter_soft_stop_time > UI_PARAMETER_TIME_MAX)
+            parameter_soft_stop_time = UI_PARAMETER_TIME_MAX;
           break;
         case 8:
           (parameter_phase_limit)++;
@@ -609,12 +609,12 @@ void ui_page_basic_parameter_edit(key_code_t key_code) {
   }
 
   /* 刷新节流：计数值达到 0xFB 时整页重绘当前页，当前项高亮。 */
-  if (ui_statistics_timeout_ticks == 0xfb)
+  if (ui_statistics_timeout_ticks == UI_BLINK_ON_TICKS)
     ui_draw_basic_parameter_page(ui_item_index);
 
   /* 计数值超过 0x1F4 后回绕；编辑态用空格串擦除当前项数值列。 */
   /* 整页重绘与擦除交替形成闪烁提示，擦除串长度按项目类型选择。 */
-  if (ui_statistics_timeout_ticks > 0x1f4) {
+  if (ui_statistics_timeout_ticks > UI_BLINK_PERIOD_TICKS) {
     ui_statistics_timeout_ticks = 0;
     if (ui_view_mode == 0)
       return; /* 查看态提前返回。 */
@@ -681,7 +681,7 @@ void ui_page_basic_parameter_edit(key_code_t key_code) {
   (ui_idle_timeout_ticks)++;
   if (parameter_control_mode < 2 && parameter_soft_start_time == 0)
     parameter_soft_start_time = 1;
-  if (ui_idle_timeout_ticks >= 0x1388) {
+  if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
     ui_idle_timeout_ticks = 0;
     ui_screen_id = UI_SCREEN_MAIN_MENU;
     display_show_main_screen();

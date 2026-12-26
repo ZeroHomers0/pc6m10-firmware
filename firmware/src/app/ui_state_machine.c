@@ -22,10 +22,10 @@ void ui_delay_for_password_feedback(void) {
     watchdog_delay_inner_ticks = 0;
     do {
       (watchdog_delay_inner_ticks)++;
-    } while (watchdog_delay_inner_ticks < 0x3e8);
+    } while (watchdog_delay_inner_ticks < UI_WATCHDOG_DELAY_INNER_FAST_TICKS);
     watchdog_feed();
     (watchdog_delay_outer_ticks)++;
-    if (watchdog_delay_outer_ticks >= 0x2710)
+    if (watchdog_delay_outer_ticks >= UI_WATCHDOG_DELAY_OUTER_LONG_TICKS)
       break;
   }
 }
@@ -41,7 +41,7 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
     lcd_backlight_set(1);
   }
 
-  if (state_entry_ticks > 10000u) {
+  if (state_entry_ticks > UI_BACKLIGHT_IDLE_TICKS) {
     state_entry_ticks = 0;
     lcd_backlight_set(0);
   }
@@ -131,11 +131,11 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
       runtime_tick = 0;
       (runtime_current_minute)++;
       (runtime_total_minute)++;
-      if (runtime_current_minute >= 0x3c) {
+      if (runtime_current_minute >= UI_MINUTES_PER_HOUR) {
         runtime_current_minute = 0;
         (runtime_current_hour)++;
       }
-      if (runtime_total_minute >= 0x3c) {
+      if (runtime_total_minute >= UI_MINUTES_PER_HOUR) {
         runtime_total_minute = 0;
         (runtime_total_hour)++;
         (runtime_persist_counter)++;
@@ -274,7 +274,7 @@ static void ui_state_machine_dispatch_pages(key_code_t key_code) {
   default:
 
     (ui_idle_timeout_ticks)++;
-    if (ui_idle_timeout_ticks >= 0x1388) {
+    if (ui_idle_timeout_ticks >= UI_IDLE_TIMEOUT_TICKS) {
       ui_idle_timeout_ticks = 0;
       ui_screen_id = UI_SCREEN_MAIN_MENU;
       display_show_main_screen();
