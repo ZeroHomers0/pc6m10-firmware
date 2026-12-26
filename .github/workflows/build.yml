@@ -59,9 +59,9 @@ jobs:
           TAG="latest"
           gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
           gh release create "$TAG" \
-            firmware/firmware.bin firmware/firmware.bin.sha256 \
+            firmware/build/firmware.bin firmware/build/firmware.bin.sha256 \
             release/flash-tool-pc6m10.zip \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Latest firmware build" \
-            --notes "PC6M-10 firmware build. SHA-256: $(cat firmware/firmware.bin.sha256)" \
+            --notes "PC6M-10 firmware build. SHA-256: $(cat firmware/build/firmware.bin.sha256)" \
             --latest
