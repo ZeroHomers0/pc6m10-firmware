@@ -17,7 +17,7 @@ static void output_check_overvoltage(void) {
     output_overvoltage_counter = output_overvoltage_counter + 1;
     if ((uint32_t)parameter_overvoltage_time * 0x32 < output_overvoltage_counter) {
       output_overvoltage_counter = 0;
-      output_fault_flags = output_fault_flags | 0x10; /* 过压故障标志 */
+      output_fault_flags = output_fault_flags | FAULT_OVERVOLTAGE; /* 过压故障标志 */
     }
   }
 }
@@ -29,7 +29,7 @@ static void output_check_undervoltage(void) {
     output_undervoltage_counter = output_undervoltage_counter + 1;
     if ((uint32_t)parameter_undervoltage_time * 0x32 < output_undervoltage_counter) {
       output_undervoltage_counter = 0;
-      output_fault_flags = output_fault_flags | 0x20; /* 欠压故障标志 */
+      output_fault_flags = output_fault_flags | FAULT_UNDERVOLTAGE; /* 欠压故障标志 */
     }
   }
 }
@@ -43,27 +43,27 @@ static void output_check_phase_imbalance(void) {
     }
     if ((parameter_if_overload_limit <= adc_field_output) &&
         ((uint32_t)parameter_if_overload_time * 0x32 < output_phase_imbalance_counter)) {
-      output_fault_flags = output_fault_flags | 8;
+      output_fault_flags = output_fault_flags | FAULT_PHASE_IMBALANCE;
     }
     if (((parameter_if_overload_limit * 0xf) / 10 < adc_field_output) &&
         ((uint32_t)parameter_if_overload_time * 0x14 < output_phase_imbalance_counter)) {
-      output_fault_flags = output_fault_flags | 8;
+      output_fault_flags = output_fault_flags | FAULT_PHASE_IMBALANCE;
     }
     if ((parameter_if_overload_limit * 2 < adc_field_output) &&
         ((uint32_t)parameter_if_overload_time * 10 < output_phase_imbalance_counter)) {
-      output_fault_flags = output_fault_flags | 8;
+      output_fault_flags = output_fault_flags | FAULT_PHASE_IMBALANCE;
     }
     if (((parameter_if_overload_limit * 0x19) / 10 < adc_field_output) &&
         ((uint32_t)parameter_if_overload_time * 5 < output_phase_imbalance_counter)) {
-      output_fault_flags = output_fault_flags | 0x200;
+      output_fault_flags = output_fault_flags | FAULT_SEVERE_PHASE_IMBALANCE;
     }
     if ((parameter_if_overload_limit * 3 < adc_field_output) &&
         ((uint32_t)parameter_if_overload_time * 2 < output_phase_imbalance_counter)) {
-      output_fault_flags = output_fault_flags | 0x200;
+      output_fault_flags = output_fault_flags | FAULT_SEVERE_PHASE_IMBALANCE;
     }
     if (((parameter_if_overload_limit * 0x23) / 10 < adc_field_output) &&
         (1 < output_phase_imbalance_counter)) {
-      output_fault_flags = output_fault_flags | 0x200;
+      output_fault_flags = output_fault_flags | FAULT_SEVERE_PHASE_IMBALANCE;
     }
   }
 }
@@ -251,7 +251,7 @@ void output_stage(void) {
               (parameter_feedback_mode == '\x01')) {
             output_feedback_delta = output_feedback_delta + 1;
             if (100 < *working_value_ptr) {
-              output_fault_flags = output_fault_flags | 0x800;
+              output_fault_flags = output_fault_flags | FAULT_FEEDBACK_LOSS;
             }
           } else {
             output_feedback_delta = 0;
@@ -407,7 +407,7 @@ void output_stage(void) {
               (parameter_feedback_mode == '\x01')) {
             output_feedback_delta = output_feedback_delta + 1;
             if (100 < *working_value_ptr) {
-              output_fault_flags = output_fault_flags | 0x800;
+              output_fault_flags = output_fault_flags | FAULT_FEEDBACK_LOSS;
             }
           } else {
             output_feedback_delta = 0;
@@ -657,7 +657,7 @@ static void output_process_phase_interrupt(void) {
       *(volatile uint32_t *)&output_run_state = 0;
       output_limit_status = 0;
       *(volatile uint32_t *)&output_fault_flags =
-          *(volatile uint32_t *)&output_fault_flags | 0x2000;
+          *(volatile uint32_t *)&output_fault_flags | FAULT_EMERGENCY_STOP;
     }
     work_ptr = &output_hold_counter_byte;
     if ((((uint8_t)system_phase_counter < 0x52) || (0x55 < (uint8_t)system_phase_counter)) &&
@@ -678,7 +678,7 @@ static void output_process_phase_interrupt(void) {
       *(volatile uint32_t *)&output_run_state = 0;
       output_limit_status = 0;
       *(volatile uint32_t *)&output_fault_flags =
-          *(volatile uint32_t *)&output_fault_flags | 0x2000;
+          *(volatile uint32_t *)&output_fault_flags | FAULT_EMERGENCY_STOP;
     }
     system_phase_counter = 0;
   }

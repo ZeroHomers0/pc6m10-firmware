@@ -506,8 +506,8 @@ void modbus_process_frame(int arg) {
     tx_frame[7] = frame_crc >> 8;
     uart3_tx_byte(8);
     if (rx_frame[3] == MODBUS_REG_CONFIG_MAGIC_CLEAR) {
-      i2c_write_reg(0, 5);
-      i2c_write_reg(0, 6);
+      i2c_write_reg(0, EEPROM_REG_BANK_A_MAGIC_FIRST);
+      i2c_write_reg(0, EEPROM_REG_BANK_A_MAGIC_SECOND);
     }
     if (rx_frame[3] == MODBUS_REG_OUTPUT_FAULT_FLAGS ||
         rx_frame[3] == MODBUS_REG_CONFIG_MAGIC_CLEAR) {

@@ -20,15 +20,11 @@
 /* ---------------- 频率调节和认证工作区 ---------------- */
 #define frequency_adjust_value (*(volatile uint32_t *)0x1000162Cu)
 #define frequency_adjust_shadow (*(volatile uint32_t *)0x10001630u)
-#define frequency_adjust_limit (*(volatile uint8_t *)0x10001634u)
-#define frequency_adjust_step (*(volatile uint32_t *)0x10001638u)
 
 /* ---------------- LCD 字库与页面状态 ---------------- */
-#define lcd_fio_base 0x2009C000u
 #define lcd_ascii_map 0x10001546u
 #define lcd_ascii_font 0x10001306u
 #define lcd_gbk_map 0x100011E8u
-#define lcd_gbk_base 0x2009C000u
 #define lcd_gbk_font 0x10000008u
 #define lcd_max_decimal_divisor 0x000186A0u
 #define lcd_source_mode (*(volatile uint8_t *)0x10001655u)
@@ -45,21 +41,7 @@
 #define lcd_calibration_value_4 (*(volatile uint32_t *)0x100016B0u)
 
 /* ---------------- 系统时钟寄存器字面量池 ---------------- */
-#define system_clock_base (*(volatile uint32_t *)0x400FC000u)
-#define pll0_status (*(volatile uint32_t *)0x400FC088u)
-#define pll0_config (*(volatile uint32_t *)0x400FC084u)
-#define pll0_feed (*(volatile uint32_t *)0x400FC08Cu)
-#define pll0_control (*(volatile uint32_t *)0x400FC080u)
-#define pll1_config (*(volatile uint32_t *)0x400FC0A4u)
-#define pll1_feed (*(volatile uint32_t *)0x400FC0ACu)
-#define pll1_control (*(volatile uint32_t *)0x400FC0A0u)
-#define pll1_status (*(volatile uint32_t *)0x400FC0A8u)
-#define pll1_lock_control (*(volatile uint32_t *)0x400FC1A0u)
-#define pll_clock_config (*(volatile uint32_t *)0x400FC104u)
-#define system_pclk_sel0 (*(volatile uint32_t *)0x400FC1A8u)
-#define system_pclk_sel1 (*(volatile uint32_t *)0x400FC1C8u)
 #define system_pconp (*(volatile uint32_t *)0x400FC0C4u)
-#define system_scb_base 0x400FC000u
 #define system_pll0_config_value 0x00050063u
 #define system_pconp_default 0x042887DEu
 
@@ -68,7 +50,6 @@
 #define input_scan_counter (*(volatile uint32_t *)0x10001588u)
 #define input_direction_latch (*(volatile uint8_t *)0x10001570u)
 #define input_encoder_counter (*(volatile uint8_t *)0x10001571u)
-#define input_run_stop_fio_base 0x2009C000u
 #define input_run_stop_mode (*(volatile uint8_t *)0x10001656u)
 #define input_run_counter (*(volatile uint8_t *)0x10001578u)
 #define input_stop_counter (*(volatile uint8_t *)0x10001579u)
@@ -80,8 +61,6 @@
 #define input_p117_low_counter (*(volatile uint8_t *)0x1000157Fu)
 #define input_p06_high_counter (*(volatile uint8_t *)0x10001580u)
 #define input_p06_low_counter (*(volatile uint8_t *)0x10001581u)
-#define input_last_ack (*(volatile uint8_t *)0x1000158Cu)
-#define input_run_stop_fio_base_ptr 0x2009C000u
 
 /* ---------------- UI 状态机 ---------------- */
 #define ui_screen_id (*(volatile uint8_t *)0x10001744u)
@@ -124,7 +103,6 @@
 #define communication_parity (*(volatile uint8_t *)0x10001704u)
 #define communication_check (*(volatile uint8_t *)0x10001705u)
 #define baud_rate_runtime_table_ptr ((volatile uint32_t *)0x100017BCu)
-#define pid_mode_selection (*(volatile uint8_t *)0x10001710u)
 #define frequency_adjustment (*(volatile uint32_t *)0x1000162Cu)
 #define phase_balance_angle (*(volatile uint8_t *)0x10001694u)
 #define run_stop_state (*(volatile uint8_t *)0x10001785u)
@@ -143,9 +121,7 @@
 #define phase_loss_counter_c (*(volatile uint32_t *)0x1000175Cu)
 
 /* ---------------- I2C 与独立输入口 ---------------- */
-#define i2c_fio_base (*(volatile uint32_t *)0x2009C000u)
 #define i2c_ack_status (*(volatile uint8_t *)0x1000158Cu)
-#define input_gpio0_base (*(volatile uint32_t *)0x2009C000u)
 #define input_p02_state (*(volatile uint8_t *)0x10002138u)
 
 /* ---------------- ADC ---------------- */
@@ -154,29 +130,19 @@
 #define adc_control_base (*(volatile uint32_t *)0x40034000u)
 #define adc_control_default 0x00201820u
 #define adc_scan_channel (*(volatile uint8_t *)0x100015C4u)
-#define adc_samples_current (*(volatile uint32_t *)0x1000213Cu)
-#define adc_samples_voltage (*(volatile uint32_t *)0x10002178u)
-#define adc_samples_current_c (*(volatile uint32_t *)0x100021B4u)
-#define adc_samples_reference (*(volatile uint32_t *)0x10002268u)
-#define adc_samples_field 0x100021F0u
-#define adc_samples_voltage_f 0x1000222Cu
 #define adc_average_index_a (*(volatile uint8_t *)0x100015C5u)
-#define adc_average_buffer_a 0x10002150u
 #define adc_average_work (*(volatile uint32_t *)0x100015C0u)
 #define adc_current_scale (*(volatile uint32_t *)0x10001640u)
 #define adc_current_divisor (*(volatile uint32_t *)0x10001698u)
 #define adc_output_current_a (*(volatile uint32_t *)0x10001598u)
 #define adc_average_index_b (*(volatile uint8_t *)0x100015C6u)
 #define adc_current_b_divisor (*(volatile uint32_t *)0x100016A0u)
-#define adc_average_buffer_b 0x1000218Cu
 #define adc_output_current_b (*(volatile uint32_t *)0x1000159Cu)
 #define adc_average_index_c (*(volatile uint8_t *)0x100015C7u)
 #define adc_output_current_c_raw (*(volatile uint32_t *)0x100015A4u)
 #define adc_current_c_divisor (*(volatile uint32_t *)0x100016A8u)
-#define adc_average_buffer_c 0x100021C8u
 #define adc_output_current_c (*(volatile uint32_t *)0x100015A0u)
 #define adc_average_index_ref (*(volatile uint8_t *)0x100015CAu)
-#define adc_average_buffer_ref (*(volatile uint32_t *)0x1000227Cu)
 #define adc_output_reference (*(volatile uint32_t *)0x100015A8u)
 #define adc_reference_mode (*(volatile uint8_t *)0x1000165Au)
 #define adc_output_reference_raw (*(volatile uint32_t *)0x100015C0u)
@@ -184,15 +150,11 @@
 #define adc_reference_output (*(volatile uint32_t *)0x100015A8u)
 #define adc_reference_calibration (*(volatile uint8_t *)0x1000165Au)
 #define adc_field_average_index (*(volatile uint8_t *)0x100015C8u)
-#define adc_field_samples ((volatile uint32_t *)0x100021F0u)
-#define adc_field_average_buffer 0x10002204u
 #define adc_field_output_raw (*(volatile uint32_t *)0x100015ACu)
 #define adc_field_divisor (*(volatile uint32_t *)0x100016B0u)
 #define adc_field_output (*(volatile uint32_t *)0x10001594u)
 #define adc_field_output_scaled (*(volatile uint32_t *)0x100015BCu)
 #define adc_voltage_average_index (*(volatile uint8_t *)0x100015C9u)
-#define adc_voltage_samples ((volatile uint32_t *)0x1000222Cu)
-#define adc_voltage_average_buf 0x10002240u
 #define adc_voltage_output_raw (*(volatile uint32_t *)0x100015B0u)
 #define adc_voltage_divisor (*(volatile uint32_t *)0x100016B8u)
 #define adc_voltage_output (*(volatile uint32_t *)0x10001590u)
@@ -218,33 +180,16 @@
 #define parameter_voltage_range (*(volatile uint32_t *)0x1000163Cu)
 #define parameter_current_range (*(volatile uint32_t *)0x10001638u)
 #define parameter_output_mode (*(volatile uint8_t *)0x10001628u)
-#define parameter_phase_offset (*(volatile uint8_t *)0x1000165Bu)
 #define parameter_phase_calib (*(volatile uint8_t *)0x10001694u)
 #define parameter_remote_enable (*(volatile uint32_t *)0x1000165Cu)
 #define parameter_start_phase (*(volatile uint32_t *)0x10001660u)
-#define parameter_pid_mode (*(volatile uint8_t *)0x10001710u)
-#define communication_slave_addr (*(volatile uint8_t *)0x100016FFu)
 #define communication_baud_index (*(volatile uint32_t *)0x10001700u)
 #define communication_frame_mode (*(volatile uint8_t *)0x10001704u)
-#define communication_detected (*(volatile uint8_t *)0x10001705u)
-#define communication_uart (*(volatile uint8_t *)0x4009C000u)
-#define communication_tx_state (*(volatile uint8_t *)0x10001790u)
-#define communication_tx_index (*(volatile uint8_t *)0x10001794u)
-#define communication_tx_length (*(volatile uint8_t *)0x10001793u)
-#define communication_tx_buffer ((volatile uint8_t *)0x1000236Cu)
-#define communication_rx_state (*(volatile uint8_t *)0x10001790u)
-#define communication_rx_timeout (*(volatile uint32_t *)0x1000178Cu)
-#define communication_global_tick (*(volatile uint32_t *)0x100017B8u)
 
 /* ---------------- 闭环 PID 工作区 ---------------- */
-#define pid_coefficient_a (*(volatile uint32_t *)0x10002100u)
-#define pid_coefficient_b (*(volatile uint32_t *)0x10002104u)
 #define pid_operation_status (*(volatile uint32_t *)0x10002108u)
 #define pid_setpoint (*(volatile uint32_t *)0x100020F8u)
 #define pid_feedback (*(volatile uint32_t *)0x100020FCu)
-#define pid_error_previous (*(volatile uint32_t *)0x10002110u)
-#define pid_error_previous_prev (*(volatile uint32_t *)0x10002114u)
-#define pid_error (*(volatile uint32_t *)0x1000210Cu)
 #define pid_error_absolute (*(volatile uint32_t *)0x10002118u)
 #define pid_selected_gain (*(volatile uint32_t *)0x1000211Cu)
 #define pid_divisor (*(volatile uint32_t *)0x10002128u)
@@ -265,18 +210,12 @@
 
 /* ---------------- 输出级和显示扫描 ---------------- */
 #define output_fio_base (*(volatile uint8_t *)0x2009C000u)
-#define output_timer1_base (*(volatile uint8_t *)0x40008000u)
-#define output_timer2_base (*(volatile uint8_t *)0x40090000u)
-#define output_scb_base (*(volatile uint8_t *)0x400FC000u)
-#define output_pinsel_base 0x4002C000u
 #define output_scan_counter (*(volatile uint8_t *)0x10002074u)
 #define output_frequency (*(volatile uint8_t *)0x10001FF8u)
-#define output_phase_counter (*(volatile uint8_t *)0x10001FF9u)
 #define output_mode (*(volatile uint8_t *)0x10002075u)
 #define output_setpoint (*(volatile uint32_t *)0x10001FFCu)
 #define output_scale (*(volatile uint32_t *)0x100020CCu)
 #define output_divisor (*(volatile uint32_t *)0x1000205Cu)
-#define output_parameter (*(volatile uint32_t *)0x10001624u)
 #define output_ramp_counter (*(volatile uint32_t *)0x10002068u)
 #define output_ramp_value (*(volatile uint32_t *)0x1000206Cu)
 #define output_ramp_target (*(volatile uint32_t *)0x10002070u)
@@ -314,14 +253,7 @@
 #define output_protection_mode (*(volatile uint8_t *)0x10001782u)
 #define output_fault_state (*(volatile uint8_t *)0x1000203Du)
 #define output_limit_status (*(volatile uint8_t *)0x1000203Cu)
-#define output_scb_byte_base (*(volatile uint8_t *)0x400FC000u)
-#define output_pinsel_byte_base (*(volatile uint8_t *)0x4002C000u)
-#define output_timer1_registers (*(volatile uint32_t *)0x40008000u)
 #define output_timer2_registers (*(volatile uint32_t *)0x40090000u)
-#define output_extint_register (*(volatile uint32_t *)0x400FC140u)
-#define output_extmode_register (*(volatile uint32_t *)0x400FC148u)
-#define output_pinsel_registers (*(volatile uint32_t *)0x4002C000u)
-#define output_fio_peripheral_base (*(volatile uint32_t *)0x2009C080u)
 #define output_eint1_flag (*(volatile uint8_t *)0x100020C0u)
 #define output_eint2_flag (*(volatile uint8_t *)0x100020C1u)
 #define output_eint3_flag (*(volatile uint8_t *)0x100020C2u)
@@ -342,23 +274,12 @@
 #define modbus_register_value (*(volatile uint32_t *)0x100017A4u)
 #define modbus_rx_frame_buffer ((uint8_t *)0x100022A4u)
 #define modbus_tx_frame_buffer ((uint8_t *)0x1000236Cu)
-#define modbus_error_indicator_clear_register (*(volatile uint32_t *)0x2009C03Cu)
-#define uart3_interrupt_enable_register (*(volatile uint32_t *)0x4009C004u)
-#define uart3_gpio_base (*(volatile uint8_t *)0x2009C000u)
-#define uart3_scb_base 0x400FC000u
-#define uart3_pin_select_registers (*(volatile uint32_t *)0x4002C000u)
 #define uart3_baud_rate_table_base 0x100017BCu
 #define uart3_peripheral_clock 0x0016E360u
-#define uart3_peripheral_base (*(volatile uint8_t *)0x4009C000u)
-#define uart3_pin_select_base (*(volatile uint32_t *)0x4002C000u)
-#define uart3_baud_divisor (*(volatile uint32_t *)0x100016F8u)
-#define uart3_baud_table ((const uint32_t *)0x0000B4C4u)
-#define uart3_frame_timeout (*(volatile uint32_t *)0x1000178Cu)
 #define uart3_global_tick (*(volatile uint32_t *)0x100017B8u)
 #define uart3_tx_state (*(volatile uint8_t *)0x10001790u)
 #define uart3_tx_length (*(volatile uint8_t *)0x10001793u)
 #define uart3_tx_index (*(volatile uint8_t *)0x10001794u)
-#define uart3_tx_buffer ((volatile uint8_t *)0x1000236Cu)
 #define uart3_rx_state (*(volatile uint8_t *)0x10001790u)
 #define uart3_rx_timeout (*(volatile uint32_t *)0x1000178Cu)
 #define uart3_rx_gap (*(volatile uint8_t *)0x10001791u)
@@ -366,16 +287,7 @@
 #define uart3_rx_buffer ((volatile uint8_t *)0x100022A4u)
 #define uart3_tx_busy (*(volatile uint8_t *)0x10001791u)
 #define uart3_tx_buffer_ptr ((volatile uint8_t *)0x1000236Cu)
-#define modbus_current_register (*(volatile uint32_t *)0x100017A0u)
-#define modbus_pid_selection (*(volatile uint8_t *)0x100016F4u)
 #define modbus_pid_selection_ptr_val (*(volatile uint8_t *)0x10001710u)
-#define modbus_active_gain_a (*(volatile uint8_t *)0x100016FCu)
-#define modbus_active_gain_b (*(volatile uint8_t *)0x10001704u)
-#define modbus_output_fine_value (*(volatile uint32_t *)0x100015C0u)
-#define modbus_phase_calibration (*(volatile uint8_t *)0x10001694u)
-#define modbus_run_flag (*(volatile uint8_t *)0x10001670u)
-#define modbus_scratch_base (*(volatile uint8_t *)0x1000236Cu)
-#define modbus_response_buffer ((volatile uint8_t *)0x1000236Cu)
 #define modbus_register_index (*(volatile uint32_t *)0x100017A8u)
 #define modbus_write_scratch (*(volatile uint32_t *)0x100017ACu)
 #define modbus_run_flag_ptr_val (*(volatile uint8_t *)0x10001785u)
@@ -386,13 +298,11 @@
 #define modbus_auxiliary_value (*(volatile uint32_t *)0x10001748u)
 
 /* ---------------- 认证总线与认证状态 ---------------- */
-#define auth_gpio_base 0x2009C000u
 #define auth_timeout_counter (*(volatile uint32_t *)0x100020ECu)
 #define auth_response_status (*(volatile uint8_t *)0x100020E8u)
 #define auth_response_byte (*(volatile uint8_t *)0x100020E9u)
 #define auth_retry_state (*(volatile uint32_t *)0x10001730u)
 #define auth_retry_counter (*(volatile uint8_t *)0x100020F0u)
-#define relay_gpio_base (*(volatile uint8_t *)0x2009C000u)
 
 /* ===== 参数与 EEPROM 镜像 ===== */
 
@@ -548,7 +458,6 @@
 #define parameter_runtime_minutes (*(volatile uint32_t *)0x10001608u)
 #define parameter_runtime_total (*(volatile uint32_t *)0x10001614u)
 #define parameter_frequency_adjust (*(volatile uint32_t *)0x1000162Cu)
-#define parameter_frequency_adjust_shadow (*(volatile uint32_t *)0x10001630u)
 #define parameter_current_calibration_a (*(volatile uint32_t *)0x10001698u)
 #define parameter_current_calibration_b (*(volatile uint32_t *)0x100016A0u)
 #define parameter_current_calibration_c (*(volatile uint32_t *)0x100016A8u)

@@ -99,12 +99,6 @@ typedef enum {
   FAULT_HARDWARE_RESET = 1u << 15
 } fault_flags_t;
 
-typedef enum {
-  REGISTER_READ_ONLY = 1u << 0,
-  REGISTER_WRITE_ONLY = 1u << 1,
-  REGISTER_READ_WRITE = REGISTER_READ_ONLY | REGISTER_WRITE_ONLY
-} modbus_register_access_t;
-
 typedef enum { PARAMETER_STORAGE_BYTE = 1, PARAMETER_STORAGE_WORD = 4 } parameter_storage_width_t;
 
 typedef struct {

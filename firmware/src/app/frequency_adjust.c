@@ -7,6 +7,7 @@
 #include "app/input.h"
 #include "app/ui_strings.h"
 #include "app/frequency_adjust.h"
+#include "app/parameters.h"
 
 /* 联锁页面频率微调：处理按键增减、上下限钳位、EEPROM 同步和启停标志。 */
 void frequency_adjust_process(key_code_t key_code) {
@@ -16,8 +17,8 @@ void frequency_adjust_process(key_code_t key_code) {
   debounce_event = input_debounce_p09();
   if ((debounce_event == 1) && (frequency_adjust_value != frequency_adjust_shadow)) {
     frequency_adjust_shadow = frequency_adjust_value;
-    i2c_write_reg((uint16_t)frequency_adjust_shadow >> 8, 0xc9);
-    i2c_write_reg((uint8_t)frequency_adjust_shadow, 0xca);
+    i2c_write_reg((uint16_t)frequency_adjust_shadow >> 8, EEPROM_REG_FREQUENCY_ADJUST);
+    i2c_write_reg((uint8_t)frequency_adjust_shadow, EEPROM_REG_FREQUENCY_ADJUST + 1);
   }
   if ((key_code == KEY_DOWN) || (key_code == KEY_FAST_UP)) {
     frequency_adjust_value = frequency_adjust_value + 1;

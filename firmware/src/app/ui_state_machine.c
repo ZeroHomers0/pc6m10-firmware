@@ -266,59 +266,59 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
   if (input_debounce_p09() == 1) { /* P0.9 高电平：累计/影子值→EEPROM */
     if (runtime_total_hour != eeprom_shadow_runtime_hours) {
       eeprom_shadow_runtime_hours = runtime_total_hour;
-      i2c_write_reg((runtime_total_hour >> 8) & 0xff, 0x97);
-      i2c_write_reg(runtime_total_hour & 0xff, 0x98);
+      i2c_write_reg((runtime_total_hour >> 8) & 0xff, EEPROM_REG_RUNTIME_HOURS);
+      i2c_write_reg(runtime_total_hour & 0xff, EEPROM_REG_RUNTIME_HOURS + 1);
     }
     if (runtime_total_minute != eeprom_shadow_runtime_minutes) {
       eeprom_shadow_runtime_minutes = runtime_total_minute;
-      i2c_write_reg((runtime_total_minute >> 8) & 0xff, 0x99);
-      i2c_write_reg(runtime_total_minute & 0xff, 0x9a);
+      i2c_write_reg((runtime_total_minute >> 8) & 0xff, EEPROM_REG_RUNTIME_MINUTES);
+      i2c_write_reg(runtime_total_minute & 0xff, EEPROM_REG_RUNTIME_MINUTES + 1);
     }
     if (runtime_persist_counter != runtime_persisted_value) {
       runtime_persisted_value = runtime_persist_counter;
-      i2c_write_reg((runtime_persisted_value >> 8) & 0xff, 0x9b);
-      i2c_write_reg(runtime_persisted_value & 0xff, 0x9c);
+      i2c_write_reg((runtime_persisted_value >> 8) & 0xff, EEPROM_REG_RUNTIME_TOTAL);
+      i2c_write_reg(runtime_persisted_value & 0xff, EEPROM_REG_RUNTIME_TOTAL + 1);
     }
     if (manual_reference_value != eeprom_shadow_edit_value) {
       eeprom_shadow_edit_value = manual_reference_value;
-      i2c_write_reg((manual_reference_value >> 8) & 0xff, 0x1d);
-      i2c_write_reg(manual_reference_value & 0xff, 0x1e);
+      i2c_write_reg((manual_reference_value >> 8) & 0xff, EEPROM_REG_EDIT_VALUE);
+      i2c_write_reg(manual_reference_value & 0xff, EEPROM_REG_EDIT_VALUE + 1);
     }
   }
 
   if (output_fault_flags != 0) { /* 故障：置事件码 + 关输出 + 停机 */
     ui_event_code = 0;
-    if (output_fault_flags & 0x4)
+    if (output_fault_flags & FAULT_PHASE_C_LOSS)
       ui_event_code = 1;
-    if (output_fault_flags & 0x2)
+    if (output_fault_flags & FAULT_PHASE_B_LOSS)
       ui_event_code = 1;
-    if (output_fault_flags & 0x1)
+    if (output_fault_flags & FAULT_PHASE_A_LOSS)
       ui_event_code = 1;
-    if (output_fault_flags & 0x8)
+    if (output_fault_flags & FAULT_PHASE_IMBALANCE)
       ui_event_code = 2;
-    if (output_fault_flags & 0x200)
+    if (output_fault_flags & FAULT_SEVERE_PHASE_IMBALANCE)
       ui_event_code = 3;
-    if (output_fault_flags & 0x40)
+    if (output_fault_flags & FAULT_CURRENT_LIMIT)
       ui_event_code = 4;
-    if (output_fault_flags & 0x400)
+    if (output_fault_flags & FAULT_OUTPUT_TIMEOUT)
       ui_event_code = 5;
-    if (output_fault_flags & 0x10)
+    if (output_fault_flags & FAULT_OVERVOLTAGE)
       ui_event_code = 6;
-    if (output_fault_flags & 0x20)
+    if (output_fault_flags & FAULT_UNDERVOLTAGE)
       ui_event_code = 7;
-    if (output_fault_flags & 0x100)
+    if (output_fault_flags & FAULT_FEEDBACK_TIMEOUT)
       ui_event_code = 8;
-    if (output_fault_flags & 0x80)
+    if (output_fault_flags & FAULT_EXTERNAL_INPUT)
       ui_event_code = 9;
-    if (output_fault_flags & 0x4000)
+    if (output_fault_flags & FAULT_EXTERNAL_RESET)
       ui_event_code = 0xa;
-    if (output_fault_flags & 0x8000)
+    if (output_fault_flags & FAULT_HARDWARE_RESET)
       ui_event_code = 0xb;
-    if (output_fault_flags & 0x800)
+    if (output_fault_flags & FAULT_FEEDBACK_LOSS)
       ui_event_code = 0xc;
-    if (output_fault_flags & 0x2000)
+    if (output_fault_flags & FAULT_EMERGENCY_STOP)
       ui_event_code = 0xd;
-    if (output_fault_flags & 0x1000)
+    if (output_fault_flags & FAULT_STARTUP_TIMEOUT)
       ui_event_code = 0xe;
     bsp_gpio_p0_22_set(0);
     bsp_gpio_p1_22_set(0);
@@ -382,7 +382,7 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
 
   run_stop_debounce_result = input_debounce_p116();
   if (output_fault_flags == 0 && run_stop_debounce_result == 2)
-    output_fault_flags |= 0x4000;
+    output_fault_flags |= FAULT_EXTERNAL_RESET;
 
   (phase_loss_check_interval)++;
   if (phase_loss_check_interval > 0x64) {
@@ -391,31 +391,31 @@ static void ui_state_machine_update_entry(key_code_t key_code) {
       (phase_loss_counter_a)++;
       if (phase_loss_counter_a == 5) {
         phase_loss_counter_a = 0;
-        output_fault_flags |= 0x1;
+        output_fault_flags |= FAULT_PHASE_A_LOSS;
       }
     } else {
       phase_loss_counter_a = 0;
-      output_fault_flags &= ~0x1;
+      output_fault_flags &= ~FAULT_PHASE_A_LOSS;
     }
     if (output_eint2_flag == 0 && parameter_phase_loss_enable > 0) {
       (phase_loss_counter_b)++;
       if (phase_loss_counter_b == 5) {
         phase_loss_counter_b = 0;
-        output_fault_flags |= 0x2;
+        output_fault_flags |= FAULT_PHASE_B_LOSS;
       }
     } else {
       phase_loss_counter_b = 0;
-      output_fault_flags &= ~0x2;
+      output_fault_flags &= ~FAULT_PHASE_B_LOSS;
     }
     if (output_eint3_flag == 0 && parameter_phase_loss_enable > 0) {
       (phase_loss_counter_c)++;
       if (phase_loss_counter_c == 5) {
         phase_loss_counter_c = 0;
-        output_fault_flags |= 0x4;
+        output_fault_flags |= FAULT_PHASE_C_LOSS;
       }
     } else {
       phase_loss_counter_c = 0;
-      output_fault_flags &= ~0x4;
+      output_fault_flags &= ~FAULT_PHASE_C_LOSS;
     }
     output_eint1_flag = 0;
     output_eint2_flag = 0;
@@ -2043,8 +2043,8 @@ static void ui_page_phase_calibration(key_code_t key_code) {
     display_draw_string(UI_STR_BASIC_LABEL_08, 3, 0, 0);
     if (frequency_adjustment != frequency_adjust_shadow) { /* 写回 EEPROM 参数同步。 */
       frequency_adjust_shadow = frequency_adjustment;
-      i2c_write_reg((uint16_t)frequency_adjust_shadow >> 8, 0xc9);
-      i2c_write_reg((uint8_t)frequency_adjust_shadow, 0xca);
+      i2c_write_reg((uint16_t)frequency_adjust_shadow >> 8, EEPROM_REG_FREQUENCY_ADJUST);
+      i2c_write_reg((uint8_t)frequency_adjust_shadow, EEPROM_REG_FREQUENCY_ADJUST + 1);
     }
     board_outputs_set_safe();
     operation_configuration = 0;
@@ -2175,7 +2175,7 @@ static void ui_page_manual_balance(key_code_t key_code) {
     display_draw_string(UI_STR_MANUAL_BALANCE_PAGE_LABEL, 3, 0, 0);
     if (phase_balance_angle != eeprom_shadow_phase_calib) { /* 写回 EEPROM 参数同步。 */
       eeprom_shadow_phase_calib = phase_balance_angle;
-      i2c_write_reg(eeprom_shadow_phase_calib, 0x1c);
+      i2c_write_reg(eeprom_shadow_phase_calib, EEPROM_REG_PHASE_CALIB);
     }
     operation_configuration = 0;
     output_run_stop_preset();
@@ -2237,37 +2237,37 @@ static void ui_page_status_monitor(key_code_t key_code) {
 
       return;
     } else {
-      if (output_fault_flags & 0x4)
+      if (output_fault_flags & FAULT_PHASE_C_LOSS)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_1, 2, 0, 0);
-      if (output_fault_flags & 0x2)
+      if (output_fault_flags & FAULT_PHASE_B_LOSS)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_1, 2, 0, 0);
-      if (output_fault_flags & 0x1)
+      if (output_fault_flags & FAULT_PHASE_A_LOSS)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_1, 2, 0, 0);
-      if (output_fault_flags & 0x8)
+      if (output_fault_flags & FAULT_PHASE_IMBALANCE)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_2, 2, 0, 0);
-      if (output_fault_flags & 0x10)
+      if (output_fault_flags & FAULT_OVERVOLTAGE)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_3, 2, 0, 0);
-      if (output_fault_flags & 0x20)
+      if (output_fault_flags & FAULT_UNDERVOLTAGE)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_4, 2, 0, 0);
-      if (output_fault_flags & 0x40)
+      if (output_fault_flags & FAULT_CURRENT_LIMIT)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_5, 2, 0, 0);
-      if (output_fault_flags & 0x80)
+      if (output_fault_flags & FAULT_EXTERNAL_INPUT)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_6, 2, 0, 0);
-      if (output_fault_flags & 0x100)
+      if (output_fault_flags & FAULT_FEEDBACK_TIMEOUT)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_7, 2, 0, 0);
-      if (output_fault_flags & 0x200)
+      if (output_fault_flags & FAULT_SEVERE_PHASE_IMBALANCE)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_8, 2, 0, 0);
-      if (output_fault_flags & 0x400)
+      if (output_fault_flags & FAULT_OUTPUT_TIMEOUT)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_9, 2, 0, 0);
-      if (output_fault_flags & 0x800)
+      if (output_fault_flags & FAULT_FEEDBACK_LOSS)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_10, 2, 0, 0);
-      if (output_fault_flags & 0x1000)
+      if (output_fault_flags & FAULT_STARTUP_TIMEOUT)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_11, 2, 0, 0);
-      if (output_fault_flags & 0x4000)
+      if (output_fault_flags & FAULT_EXTERNAL_RESET)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_12, 2, 0, 0);
-      if (output_fault_flags & 0x8000)
+      if (output_fault_flags & FAULT_HARDWARE_RESET)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_13, 2, 0, 0);
-      if (output_fault_flags & 0x2000)
+      if (output_fault_flags & FAULT_EMERGENCY_STOP)
         display_draw_string(UI_STR_STATUS_MONITOR_FAULT_14, 2, 0, 0);
     }
   }
@@ -2313,8 +2313,8 @@ static void ui_page_runtime_hours(key_code_t key_code) {
     display_draw_string(UI_STR_RUNTIME_HOURS_LABEL_3, 1, 0, 0);
     ui_delay_for_password_feedback();
     ui_language_save(UI_LANGUAGE_CHINESE);
-    i2c_write_reg(0, 5);
-    i2c_write_reg(0, 6);
+    i2c_write_reg(0, EEPROM_REG_BANK_A_MAGIC_FIRST);
+    i2c_write_reg(0, EEPROM_REG_BANK_A_MAGIC_SECOND);
     for (;;) {
     } /* 死等（系统重置进入初始参数） */
   } else if (key_code == KEY_INITIAL_PARAMETER_PASSWORD) {
@@ -2347,10 +2347,10 @@ static void ui_page_runtime_hours(key_code_t key_code) {
     display_draw_string(UI_STR_RUNTIME_HOURS_LABEL_3, 1, 0, 0);
     ui_delay_for_password_feedback();
     ui_language_save(UI_LANGUAGE_CHINESE);
-    i2c_write_reg(0, 5);
-    i2c_write_reg(0, 6);
-    i2c_write_reg(0, 7);
-    i2c_write_reg(0, 8);
+    i2c_write_reg(0, EEPROM_REG_BANK_A_MAGIC_FIRST);
+    i2c_write_reg(0, EEPROM_REG_BANK_A_MAGIC_SECOND);
+    i2c_write_reg(0, EEPROM_REG_BANK_B_MAGIC_FIRST);
+    i2c_write_reg(0, EEPROM_REG_BANK_B_MAGIC_SECOND);
     for (;;) {
     }
   } else if (key_code == KEY_BACK) {

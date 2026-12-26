@@ -10,7 +10,7 @@ import firmware_runner as fw
 
 def main():
     memory = fw.parse_memory_map()
-    assert len(memory) >= 500, f"内存映射条目过少: {len(memory)}"
+    assert len(memory) >= 450, f"内存映射条目过少: {len(memory)}"
 
     expected = {
         "parameter_control_mode": ("uint8_t", 0x10001634),

@@ -108,7 +108,7 @@ void uart3_rx_timeout_monitor(void) {
   if ((communication_detection != '\0') &&
       (uart3_rx_timeout = uart3_rx_timeout + 1, 0x7530 < *rx_gap_cnt)) {
     uart3_rx_timeout = 0;
-    output_fault_flags = output_fault_flags | 0x8000;
+    output_fault_flags = output_fault_flags | FAULT_HARDWARE_RESET;
   }
   tick_cnt = &uart3_global_tick;
   uart3_global_tick = uart3_global_tick + 1;

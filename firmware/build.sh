@@ -26,7 +26,7 @@ if [ -z "$TC" ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
 fi
 if [ -z "$TC" ]; then
   echo "错误: 找不到 Arm GNU Toolchain（arm-none-eabi-gcc）。" >&2
-  echo "       请按 操作文档.md §1 手动安装 Arm GNU Toolchain。" >&2
+  echo "       请按 docs/DEVELOPMENT.md 第 1 节手动安装 Arm GNU Toolchain。" >&2
   exit 1
 fi
 CC="$TC/arm-none-eabi-gcc"
