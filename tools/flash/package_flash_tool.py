@@ -59,7 +59,8 @@ def main():
         FLASH_DIR / "flash_release.sh",
     ]
     jlink_exe = JLINK_DIR / "JLink.exe"
-    for p in scripts + [jlink_exe, README, FIRMWARE_BIN]:
+    for p in scripts + [jlink_exe, JLINK_DIR / "JLink_x64.dll", JLINK_DIR / "JLinkARM.dll",
+                        JLINK_DIR / "USBDriver" / "InstDrivers.exe", README, FIRMWARE_BIN]:
         if not p.exists():
             print(f"错误: 缺少 {p}", file=sys.stderr)
             sys.exit(1)

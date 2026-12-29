@@ -7,7 +7,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `JLink.exe` + `JLinkARM.dll` | J-Link Commander 核心 |
+| `JLink.exe` + `JLinkARM.dll` + `JLink_x64.dll` | J-Link Commander 核心（Windows 64 位必需 `JLink_x64.dll`） |
 | `vcruntime140*.dll`、`msvcp140*.dll`、`concrt140.dll`、`vccorlib140.dll` | VC++ 运行库 |
 | `USBDriver/` | J-Link USB 驱动安装器与驱动文件 |
 
