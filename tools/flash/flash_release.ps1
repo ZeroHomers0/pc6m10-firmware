@@ -169,6 +169,10 @@ function Invoke-JLinkPhase([string]$ScriptPath, [string]$LogPath) {
 try {
   $PreflightLines = New-JLinkHeader
   $PreflightLines += @(
+    # 空片启动时，地址 0 的低 1 KiB 可能映射到 Boot ROM。
+    "halt",
+    "w4 0x400FC040, 1",
+    "mem32 0x400FC040, 1",
     "mem32 0x000002FC, 1",
     ('savebin "{0}", 0x0, 0x{1:X}' -f $PreWin, $FLASH_SIZE),
     "exit"
@@ -185,6 +189,9 @@ try {
     throw "无法将完整备份保存到 $Pre；禁止擦除"
   }
   $PreflightText = Get-Content $PreflightLog -Raw
+  if ($PreflightText -notmatch '(?im)^\s*(?:0x)?400FC040\s*=\s*(?:0x)?00000001\b') {
+    throw "未确认用户 Flash 映射；禁止擦除"
+  }
   $CrpMatch = [regex]::Match($PreflightText, '(?im)(?:0x)?0*2FC\s*=\s*(?:0x)?([0-9A-F]{8})')
   if (-not $CrpMatch.Success) { throw "无法解析 CRP 字；禁止擦除" }
   $CrpValue = $CrpMatch.Groups[1].Value.ToUpper()
@@ -202,6 +209,9 @@ try {
   $FlashLines += @(
     "erase",
     "loadbin `"$BinWin`", 0x0",
+    # loadbin 会复位芯片，校验前重新选中用户 Flash。
+    "halt",
+    "w4 0x400FC040, 1",
     "verifybin `"$BinWin`", 0x0",
     "mem32 0x00000000, 8",
     "mem32 0x000002FC, 1",
