@@ -169,8 +169,8 @@ function Invoke-JLinkPhase([string]$ScriptPath, [string]$LogPath) {
 try {
   $PreflightLines = New-JLinkHeader
   $PreflightLines += @(
-    "savebin `"$PreWin`", 0x0, $FLASH_SIZE",
     "mem32 0x000002FC, 1",
+    ('savebin "{0}", 0x0, 0x{1:X}' -f $PreWin, $FLASH_SIZE),
     "exit"
   )
   $PreflightLines -join "`r`n" | Set-Content -Path $PreflightScript -Encoding ASCII
